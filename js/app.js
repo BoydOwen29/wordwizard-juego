@@ -66,7 +66,7 @@
   const $ = (id) => document.getElementById(id);
 
   const CONFIG = {
-    version: '2.55.2',
+    version: '2.56.0',
     diario: { tiempo: 180 },
     arcade: { tiempo: 75, tiempoJefe: 110, vidas: 3 },
     monedasEstrella: 3,   // v2.55: cada estrella nueva de un piso (Torre y capítulos), dentro del tope diario de la Torre
@@ -2108,7 +2108,7 @@
         if (e && e.cancelada && e.expira && ps.cancelAviso !== e.expira) {
           ps.cancelAviso = e.expira; Estado.guardar();
           const f = new Date(e.expira), dia = `${String(f.getDate()).padStart(2, '0')}/${String(f.getMonth() + 1).padStart(2, '0')}`;
-          this.toast(`Tu Pase sigue hasta el ${dia}. Si querés retomarlo, está en Google Play.`);
+          this.toast(this.playBilling ? `Tu Pase sigue hasta el ${dia}. Si querés retomarlo, está en Google Play.` : T('Tu Pase sigue hasta el {f}. Si querés retomarlo, lo sacás de nuevo desde acá.', { f: dia }));
         }
         return;
       }
@@ -2204,16 +2204,27 @@
       const gratis = `<p class="pase-nota">Gratis para siempre: el desafío del día, la Torre Arcana y ${CONFIG.practicasGratis} prácticas por día.</p>`;
       const cabeza = `<h3>PASE DE MAGO</h3><div class="modal-silabo" data-pose="happy" data-paleta="${CONFIG.trajeTemporada}"></div>`;
       if (this.tienePase()) {
-        return this.modal(`${cabeza}<p>Tu Pase está activo. ¡Gracias por darme una mano! 💚</p>${incluye}${this.notaPaseActivo()}`, [{ texto: '¡Genial!', clase: 'btn-primario' }]);
+        this.modal(`${cabeza}<p>Tu Pase está activo. ¡Gracias por darme una mano! 💚</p>${incluye}<div id="pase-activo-nota">${this.notaPaseActivo()}</div>`, [{ texto: '¡Genial!', clase: 'btn-primario' }]);
+        // pagado en la web con el mensual automático: cuándo se renueva y el botón de baja
+        if (!this.playBilling && this.tieneCuenta() && window.WWCuenta && WWCuenta.accionMP) {
+          WWCuenta.accionMP(this.claveNube(), 'estado').then((r) => {
+            const caja = $('pase-activo-nota'); if (!caja || !r || !r.auto) return;
+            const f = r.expira ? new Date(Date.parse(r.expira) - 3 * 864e5).toLocaleDateString('es-AR') : '';
+            caja.innerHTML = `<p class="pase-nota">${esc(T('Se renueva solo el {f} con Mercado Pago.', { f }))}</p><button class="btn-link-cuenta pase-baja">${esc(T('Dar de baja la renovación'))}</button>`;
+            caja.querySelector('.pase-baja').addEventListener('click', () => this.bajaPaseMP(f));
+          });
+        }
+        return;
       }
       if (!this.playBilling) {
         const intro = `${cabeza}<p>Con el <b>Pase de Mago</b> practicás sin límite, abrís todo el archivo y te llevás el traje de cada temporada. Y me ayudás a seguir creciendo.</p>${incluye}`;
         if (!this.pagoWebDisponible()) return this.modal(`${intro}<p>Muy pronto, desde la app de Android (Google Play).</p>${gratis}`, [{ texto: '¡Genial!', clase: 'btn-primario' }]);
-        // en la web (iPhone, compu): Mercado Pago, en pesos, como pago único (sin renovación). Queda en la cuenta del mago.
+        // en la web (iPhone, compu): Mercado Pago, en pesos. El mensual se renueva solo (suscripción, desde el 17/11/2026,
+        // con baja desde el juego); el anual es un pago único. Queda en la cuenta del mago.
         const P = CONFIG.preciosMP, fmt = (n) => '$ ' + n.toLocaleString('es-AR');
         const regalo = Math.round(12 - P.anio / P.mes);
         const planes = `<div class="pase-planes">
-          <button class="pase-plan" data-plan="mes"><small>${T('30 días')}</small><b>${fmt(P.mes)}</b><span>${T('un solo pago')}</span></button>
+          <button class="pase-plan" data-plan="auto"><small>${T('Por mes')}</small><b>${fmt(P.mes)}</b><span>${T('se renueva solo')}</span></button>
           <button class="pase-plan sel" data-plan="anio">${regalo >= 2 ? `<em class="pase-cinta">${T('{n} meses de regalo', { n: regalo })}</em>` : ''}<small>${T('1 año')}</small><b>${fmt(P.anio)}</b><span>${fmt(Math.round(P.anio / 12))} ${T('por mes')}</span></button>
         </div>`;
         if (!this.tieneCuenta()) {
@@ -2223,13 +2234,18 @@
           ]);
         }
         let plan = 'anio';
-        this.modal(`${intro}${planes}${gratis}<p class="pase-nota">${T('Pagás una sola vez con Mercado Pago (tarjeta, débito o dinero en cuenta). No se renueva solo.')}</p>`, [
+        const notas = {
+          anio: T('Pagás una sola vez con Mercado Pago (tarjeta, débito o dinero en cuenta). No se renueva solo.'),
+          auto: T('Se cobra solo cada mes con Mercado Pago. Lo das de baja cuando quieras desde acá, y el Pase sigue hasta fin de ese mes.'),
+        };
+        this.modal(`${intro}${planes}${gratis}<p class="pase-nota" id="pase-nota-plan">${notas.anio}</p>`, [
           { texto: 'Ahora no', clase: 'btn-secundario' },
           { texto: T('Pagar con Mercado Pago'), clase: 'btn-primario', accion: () => this.pagarMP(plan) },
         ]);
         $('modal-caja').querySelectorAll('.pase-plan').forEach((b) => b.addEventListener('click', () => {
           Audio.click(); plan = b.dataset.plan;
           $('modal-caja').querySelectorAll('.pase-plan').forEach((x) => x.classList.toggle('sel', x === b));
+          const n = $('pase-nota-plan'); if (n) n.textContent = notas[plan] || notas.anio;
         }));
         return;
       }
@@ -2295,11 +2311,35 @@
       if (pago === 'error') return setTimeout(() => this.toast(`<div><b>${esc(T('El pago no se hizo'))}</b><br><small>${esc(T('No se te cobró nada. Podés probar de nuevo cuando quieras.'))}</small></div>`), 1500);
       if (pago === 'pendiente') return setTimeout(() => this.toast(`<div><b>${esc(T('Tu pago está pendiente'))}</b><br><small>${esc(T('Cuando Mercado Pago lo acredite, el Pase se activa solo.'))}</small></div>`), 1500);
       if (id && window.WWCuenta) await WWCuenta.confirmarMP(id);
+      // el mensual automático vuelve con ?preapproval_id=…: se confirma la suscripción (puede tardar unos segundos en quedar autorizada)
+      const sus = pago === 'suscripcion' ? q.get('preapproval_id') : null;
+      const vueltas = pago === 'suscripcion' ? 7 : 4;
       // el Pase llega con las compras de la cuenta
-      for (let i = 0; i < 4 && !this.tienePase(); i++) { await this.sincronizarCuenta(); if (!this.tienePase()) await new Promise((r) => setTimeout(r, 2500)); }
+      for (let i = 0; i < vueltas && !this.tienePase(); i++) {
+        if (sus && window.WWCuenta && WWCuenta.confirmarSusMP) await WWCuenta.confirmarSusMP(sus);
+        await this.sincronizarCuenta(); if (!this.tienePase()) await new Promise((r) => setTimeout(r, 2500));
+      }
       if (this.tienePase()) {
         this.repintarPase(); this.bienvenidaPase();
       } else this.toast(`<div><b>${esc(T('Recibimos tu pago'))}</b><br><small>${esc(T('El Pase se activa en unos minutos. Si no, escribime desde Ayuda.'))}</small></div>`);
+    },
+
+    /** El botón de baja del Pase mensual automático (17/11/2026): deja de cobrarse y el Pase sigue hasta fin de mes. */
+    bajaPaseMP(fecha) {
+      this.modal(`<h3>${esc(T('¿DAR DE BAJA?'))}</h3><div class="modal-silabo"></div><p>${esc(T('No se te va a cobrar más. Tu Pase sigue hasta el {f} y tus trajes y tu progreso son tuyos para siempre.', { f: fecha }))}</p>`, [
+        { texto: T('Mejor no'), clase: 'btn-secundario' },
+        { texto: T('Dar de baja'), clase: 'btn-primario', accion: async () => {
+          const r = await WWCuenta.accionMP(this.claveNube(), 'cancelar');
+          if (r && r.ok) {
+            try { this.pase().cancelAviso = null; Estado.guardar(); } catch (e) { /* nada */ }
+            await this.sincronizarCuenta();
+            this.toast(`<div><b>${esc(T('Listo, no se renueva más'))}</b><br><small>${esc(T('Tu Pase sigue hasta el {f}. Gracias por darme una mano. 💚', { f: fecha }))}</small></div>`);
+          } else {
+            this.toast(`<div><b>${esc(T('No se pudo dar de baja'))}</b><br><small>${esc(T('Probá de nuevo en un rato, o desde Mercado Pago → Suscripciones.'))}</small></div>`);
+            if (window.WWReportes && WWReportes.error) WWReportes.error('Mercado Pago: no se pudo dar de baja', { error: r && r.error });
+          }
+        } },
+      ]);
     },
 
     /** La vuelta de Mercado Pago cuando se compró un traje especial: lo confirma, lo trae de la cuenta y se lo pone. */

@@ -348,6 +348,22 @@
       return r.j && r.j.estado || null;
     } catch (e) { return null; }
   }
+  /** Lo mismo con la suscripción del Pase mensual automático (vuelve con ?preapproval_id=…). */
+  async function confirmarSusMP(id) {
+    try {
+      const r = await api('/functions/v1/mp-aviso?preapproval_id=' + encodeURIComponent(id), { method: 'GET' });
+      return r.j && r.j.estado || null;
+    } catch (e) { return null; }
+  }
+  /** El Pase mensual automático: {accion:'estado'} → { auto, expira }; {accion:'cancelar'} → { ok } (o { error }). */
+  async function accionMP(clave, accion) {
+    if (!activo() || !de(clave)) return { error: 'hace falta una cuenta' };
+    try {
+      const s = await R().sesion(clave);
+      const r = await api('/functions/v1/mp-pagar', { method: 'POST', body: JSON.stringify({ accion }) }, s.token);
+      return r.ok && r.j ? r.j : { error: (r.j && r.j.error) || 'no se pudo', status: r.status };
+    } catch (e) { return { error: 'sin señal' }; }
+  }
 
   // ------------------------------------------------------------ salir y borrar
   /** Cierra la sesión en este dispositivo (el progreso sigue en la cuenta). */
@@ -364,5 +380,5 @@
     return ok;
   }
 
-  window.WWCuenta = { activo, metodo, revisarVinculo, alEstado, de, hayAlguna, preparar: prepararFusion, google, pedirCodigo, verificar, alVolver, completar, canjear, vincular, empezar, adoptar, baseDe, sincronizar, programar, vaciar, compras, pagarMP, confirmarMP, salir, borrar };
+  window.WWCuenta = { activo, metodo, revisarVinculo, alEstado, de, hayAlguna, preparar: prepararFusion, google, pedirCodigo, verificar, alVolver, completar, canjear, vincular, empezar, adoptar, baseDe, sincronizar, programar, vaciar, compras, pagarMP, confirmarMP, confirmarSusMP, accionMP, salir, borrar };
 })();
