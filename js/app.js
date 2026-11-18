@@ -66,7 +66,7 @@
   const $ = (id) => document.getElementById(id);
 
   const CONFIG = {
-    version: '2.56.0',
+    version: '2.57.0',
     diario: { tiempo: 180 },
     arcade: { tiempo: 75, tiempoJefe: 110, vidas: 3 },
     monedasEstrella: 3,   // v2.55: cada estrella nueva de un piso (Torre y capítulos), dentro del tope diario de la Torre
@@ -196,6 +196,7 @@
       this.avisoEnApp();
       this.instalarPorLink();
       setTimeout(() => this.revisarPagoMP(), 2000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) this.pagoPendienteMP(); });
       this.avisoModoComputadora();
       this.medirBarraApp(); this.medirModoOscuro();
       document.addEventListener('visibilitychange', () => { if (!document.hidden && this.pantalla === 'p-juego') this.pantallaPrendida(true); });
@@ -879,6 +880,17 @@
       const c = $('mago-tarjeta'), p = Estado.perfil; if (!c || !p) return;
       const v = Magos.PALETAS[p.sombrero] || Magos.PALETAS.turquesa;
       c.innerHTML = window.Silabo.mago(Object.assign({}, window.Silabo.OFICIAL, { colores: v.c, adorno: v.adorno, estilo: v.estilo, etapa: Magos.etapaPorNivel(p.nivel) }));
+      this.pintarMagoPase();
+    },
+    /** La fila del Pase en Mi mago (v2.57): con el Pase, hasta cuándo va y se toca para gestionarlo; sin él, para sacarlo. */
+    pintarMagoPase() {
+      const b = $('mago-pase'); if (!b || !Estado.perfil) return;
+      const pase = this.tienePase(), vende = this.playBilling || this.pagoWebDisponible();
+      b.classList.toggle('oculto', !pase && !vende);
+      b.classList.toggle('activo', pase);
+      const e = pase && window.WWCompras && WWCompras.estadoPase(), d = e && e.expira ? new Date(e.expira) : null;
+      const sub = pase ? (d && !isNaN(d) ? T('Activo hasta el {f}', { f: d.toLocaleDateString('es-AR') }) : T('Activo')) : T('Práctica sin límite, el archivo y las historias');
+      b.innerHTML = `<i class="sello-pase"></i><span class="mago-pase-txt"><b>${esc(T('Pase de Mago'))}</b><small>${esc(sub)}</small></span><em>${esc(pase ? T('Ver') : T('Sacarlo'))}</em>`;
     },
     pintarMagoPanel(tab) {
       const panel = $('mago-panel'), p = Estado.perfil; if (!panel || !p) return;
@@ -1036,6 +1048,10 @@
       $('hud-yo').addEventListener('click', () => { Audio.click(); this.verMago(); });
       $('btn-misiones').addEventListener('click', () => { Audio.click(); this.verMisiones(); });
       $('btn-tienda').addEventListener('click', () => { Audio.click(); this.abrirTienda(); });
+      $('mago-pase').addEventListener('click', () => { Audio.click(); this.avisoPase(); });
+      // Ayuda → botón de arrepentimiento (Res. 424/2020): con el Pase de Mercado Pago lleva a su gestión; si no, al mail
+      $('btn-arrepentimiento').addEventListener('click', () => { Audio.click(); if (this.tienePase()) this.gestionPase(); else this.ayudaPago(true); });
+      $('btn-ayuda-pago').addEventListener('click', () => { Audio.click(); this.ayudaPago(); });
       $('hud-monedas-btn').addEventListener('click', () => { Audio.click(); this.abrirTienda(); });
       $('btn-pase-inicio').addEventListener('click', () => { Audio.click(); this.avisoPase(); });
 
@@ -2046,6 +2062,7 @@
       if ($('archivo')) this.pintarArchivo();
       this.pintarPracticas();
       this.pintarPerfil();
+      this.pintarMagoPase();
     },
 
     // ------------------------------------------------ recorrido del Pase (lab/premium.html, elegido por Owen el 12/10/2026)
@@ -2203,19 +2220,7 @@
       const incluye = `<div class="pase-inc">${ficha('vela', 'Práctica sin límite')}${ficha('calendario', 'El archivo de desafíos')}${ficha('torre', 'Historias nuevas')}${ficha('estrella', 'Traje de temporada')}</div>`;
       const gratis = `<p class="pase-nota">Gratis para siempre: el desafío del día, la Torre Arcana y ${CONFIG.practicasGratis} prácticas por día.</p>`;
       const cabeza = `<h3>PASE DE MAGO</h3><div class="modal-silabo" data-pose="happy" data-paleta="${CONFIG.trajeTemporada}"></div>`;
-      if (this.tienePase()) {
-        this.modal(`${cabeza}<p>Tu Pase está activo. ¡Gracias por darme una mano! 💚</p>${incluye}<div id="pase-activo-nota">${this.notaPaseActivo()}</div>`, [{ texto: '¡Genial!', clase: 'btn-primario' }]);
-        // pagado en la web con el mensual automático: cuándo se renueva y el botón de baja
-        if (!this.playBilling && this.tieneCuenta() && window.WWCuenta && WWCuenta.accionMP) {
-          WWCuenta.accionMP(this.claveNube(), 'estado').then((r) => {
-            const caja = $('pase-activo-nota'); if (!caja || !r || !r.auto) return;
-            const f = r.expira ? new Date(Date.parse(r.expira) - 3 * 864e5).toLocaleDateString('es-AR') : '';
-            caja.innerHTML = `<p class="pase-nota">${esc(T('Se renueva solo el {f} con Mercado Pago.', { f }))}</p><button class="btn-link-cuenta pase-baja">${esc(T('Dar de baja la renovación'))}</button>`;
-            caja.querySelector('.pase-baja').addEventListener('click', () => this.bajaPaseMP(f));
-          });
-        }
-        return;
-      }
+      if (this.tienePase()) return this.gestionPase();
       if (!this.playBilling) {
         const intro = `${cabeza}<p>Con el <b>Pase de Mago</b> practicás sin límite, abrís todo el archivo y te llevás el traje de cada temporada. Y me ayudás a seguir creciendo.</p>${incluye}`;
         if (!this.pagoWebDisponible()) return this.modal(`${intro}<p>Muy pronto, desde la app de Android (Google Play).</p>${gratis}`, [{ texto: '¡Genial!', clase: 'btn-primario' }]);
@@ -2278,6 +2283,74 @@
       const e = window.WWCompras && WWCompras.estadoPase(), hasta = e && e.expira ? new Date(e.expira) : null;
       return hasta && !isNaN(hasta) ? `<p class="pase-nota">${T('Tu Pase va hasta el {f}. Para seguir, lo renovás desde acá cuando venza.', { f: hasta.toLocaleDateString('es-AR') })}</p>` : '';
     },
+    /**
+     * Mi Pase (v2.57, 18/11/2026): todo junto y a mano desde Mi mago. Hasta cuándo va, si se renueva solo y, más abajo y
+     * chiquito (que esté si lo buscan, sin gritarlo), la baja de la renovación y el botón de arrepentimiento.
+     */
+    gestionPase() {
+      const cabeza = `<h3>${esc(T('MI PASE DE MAGO'))}</h3><div class="modal-silabo" data-pose="happy" data-paleta="${CONFIG.trajeTemporada}"></div>`;
+      const ficha = (ic, t) => `<div><i class="ic" data-ic="${ic}"></i>${t}</div>`;
+      const incluye = `<div class="pase-inc">${ficha('vela', 'Práctica sin límite')}${ficha('calendario', 'El archivo de desafíos')}${ficha('torre', 'Historias nuevas')}${ficha('estrella', 'Traje de temporada')}</div>`;
+      const fecha = (iso) => { const d = iso ? new Date(iso) : null; return d && !isNaN(d) ? d.toLocaleDateString('es-AR') : ''; };
+      if (this.playBilling) {
+        this.modal(`${cabeza}<p>${esc(T('Tu Pase está activo. ¡Gracias por darme una mano! 💚'))}</p>${incluye}<p class="pase-nota">${esc(T('Lo manejás desde Google Play → Pagos y suscripciones: ahí ves cuándo se renueva, lo das de baja o pedís un reembolso.'))}</p><button class="btn-link-cuenta pase-baja" id="pase-play">${esc(T('Abrir mis suscripciones de Google Play'))}</button>`, [{ texto: 'Listo', clase: 'btn-primario' }]);
+        $('pase-play').addEventListener('click', () => { location.href = 'https://play.google.com/store/account/subscriptions?package=com.capralabsgames.wordwizard'; });
+        return;
+      }
+      const e = window.WWCompras && WWCompras.estadoPase(), hasta = fecha(e && e.expira);
+      this.modal(`${cabeza}<div class="pase-estado"><b>${esc(T('Activo'))}</b>${hasta ? `<span>${esc(T('hasta el {f}', { f: hasta }))}</span>` : ''}</div><p class="pase-nota" id="pase-renueva">${esc(T('Mirando tu Pase…'))}</p>${incluye}<div class="pase-gestion" id="pase-gestion"></div>`, [{ texto: '¡Genial!', clase: 'btn-primario' }]);
+      if (!this.tieneCuenta() || !window.WWCuenta || !WWCuenta.accionMP) { const n = $('pase-renueva'); if (n) n.textContent = T('Cuando venza, lo renovás desde acá.'); return; }
+      WWCuenta.accionMP(this.claveNube(), 'estado').then((r) => {
+        const n = $('pase-renueva'), caja = $('pase-gestion'); if (!n || !caja) return;
+        if (!r || r.error) { n.textContent = T('Cuando venza, lo renovás desde acá.'); return; }
+        const renueva = fecha(r.renueva || (r.expira && new Date(Date.parse(r.expira) - 3 * 864e5).toISOString()));
+        n.textContent = r.auto ? T('Se renueva solo el {f} con Mercado Pago.', { f: renueva }) : T('No se renueva solo: cuando venza, lo sacás de nuevo desde acá.');
+        const links = [];
+        if (r.auto) links.push(`<button class="pase-link" data-a="baja">${esc(T('Dar de baja la renovación'))}</button>`);
+        if (r.devolucion) links.push(`<button class="pase-link" data-a="arrepentimiento">${esc(T('Botón de arrepentimiento (hasta el {f})', { f: fecha(r.devolucion.hasta) }))}</button>`);
+        links.push(`<button class="pase-link" data-a="ayuda">${esc(T('¿Algún problema con un pago?'))}</button>`);
+        caja.innerHTML = links.join('');
+        caja.querySelectorAll('.pase-link').forEach((b) => b.addEventListener('click', () => {
+          Audio.click();
+          if (b.dataset.a === 'baja') this.bajaPaseMP(renueva);
+          else if (b.dataset.a === 'arrepentimiento') this.arrepentimientoPase(r.devolucion);
+          else this.ayudaPago();
+        }));
+      });
+    },
+    /** Botón de arrepentimiento: dentro de los 10 días del cobro devuelve todo, automático una vez por cuenta. */
+    arrepentimientoPase(dev) {
+      if (dev && !dev.automatica) return this.ayudaPago(true);
+      this.modal(`<h3>${esc(T('¿TE ARREPENTISTE?'))}</h3><div class="modal-silabo"></div><p>${esc(T('Te devuelvo todo lo que pagaste por el Pase. Vuelve al mismo medio de pago con Mercado Pago, en unos días.'))}</p><p class="pase-nota">${esc(T('El Pase se cierra ahora y no se cobra más. Tu progreso y tus trajes siguen siendo tuyos.'))}</p>`, [
+        { texto: T('Mejor no'), clase: 'btn-secundario' },
+        { texto: T('Pedir la devolución'), clase: 'btn-primario', accion: async () => {
+          this.toast(`<div><b>${esc(T('Pidiendo la devolución…'))}</b></div>`);
+          const r = await WWCuenta.accionMP(this.claveNube(), 'devolver');
+          if (r && r.ok) {
+            try { this.pase().cancelAviso = null; Estado.guardar(); } catch (e) { /* nada */ }
+            await this.sincronizarCuenta(); this.repintarPase();
+            const monto = r.monto ? this.pesos(r.monto) : '';
+            this.modal(`<h3>${esc(T('LISTO'))}</h3><div class="modal-silabo"></div><p>${esc(monto ? T('Te devolví {m}. Mercado Pago lo acredita en unos días, según tu medio de pago.', { m: monto }) : T('Ya pedí la devolución. Mercado Pago lo acredita en unos días, según tu medio de pago.'))}</p><p class="pase-nota">${esc(T('Gracias por probarlo. Si algo no te gustó, contame desde Ayuda: me sirve un montón.'))}</p>`, [{ texto: 'Dale', clase: 'btn-primario' }]);
+          } else if (r && r.error === 'manual') {
+            this.ayudaPago(true);
+          } else {
+            this.toast(`<div><b>${esc(T('No se pudo hacer la devolución'))}</b><br><small>${esc(T('Probá de nuevo en un rato. Si sigue, escribime y lo resuelvo yo.'))}</small></div>`);
+            if (window.WWReportes && WWReportes.error) WWReportes.error('Mercado Pago: no se pudo devolver', { error: r && r.error, detalle: r && r.detalle });
+          }
+        } },
+      ]);
+    },
+    /** Pagos que no se resuelven solos: un mail a soporte con lo necesario ya escrito. */
+    ayudaPago(arrepentimiento) {
+      const mail = 'soporte@capralabsgames.com';
+      const asunto = arrepentimiento ? 'Arrepentimiento de compra - Word Wizard' : 'Ayuda con un pago - Word Wizard';
+      const cuerpo = `${arrepentimiento ? 'Quiero arrepentirme de mi compra y que me devuelvan el dinero.' : 'Tengo un problema con un pago:'}\n\nMago: ${(Estado.perfil && Estado.perfil.nombre) || ''}\nCuenta: ${this.idNube() || ''}\n`;
+      const href = `mailto:${mail}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`;
+      this.modal(`<h3>${esc(arrepentimiento ? T('ARREPENTIMIENTO') : T('AYUDA CON UN PAGO'))}</h3><div class="modal-silabo"></div><p>${esc(arrepentimiento ? T('Escribime y te devuelvo el dinero. Ya dejé el mail armado con los datos de tu cuenta.') : T('Escribime y lo resuelvo. Ya dejé el mail armado con los datos de tu cuenta.'))}</p><p class="pase-nota">${mail}</p>`, [
+        { texto: 'Cerrar', clase: 'btn-secundario' },
+        { texto: T('Escribir el mail'), clase: 'btn-primario', accion: () => { location.href = href; } },
+      ]);
+    },
     /** ¿Se puede pagar en la web? Con Mercado Pago, en pesos: para quien juega desde Argentina. */
     pagoWebDisponible() {
       if (this.playBilling || !window.WWCuenta || !WWCuenta.activo()) return false;
@@ -2314,14 +2387,46 @@
       // el mensual automático vuelve con ?preapproval_id=…: se confirma la suscripción (puede tardar unos segundos en quedar autorizada)
       const sus = pago === 'suscripcion' ? q.get('preapproval_id') : null;
       const vueltas = pago === 'suscripcion' ? 7 : 4;
+      // en el iPhone, Mercado Pago vuelve a Safari y no a la app del inicio: si acá no está la cuenta, se avisa que vuelva a la app
+      // (la app se fija sola al abrirse: pagoPendienteMP)
+      if (!this.tieneCuenta()) { if (sus && window.WWCuenta && WWCuenta.confirmarSusMP) await WWCuenta.confirmarSusMP(sus); return this.volverALaApp(); }
       // el Pase llega con las compras de la cuenta
       for (let i = 0; i < vueltas && !this.tienePase(); i++) {
         if (sus && window.WWCuenta && WWCuenta.confirmarSusMP) await WWCuenta.confirmarSusMP(sus);
         await this.sincronizarCuenta(); if (!this.tienePase()) await new Promise((r) => setTimeout(r, 2500));
       }
       if (this.tienePase()) {
+        try { localStorage.removeItem('ww.pagoMP'); } catch (e) { /* nada */ }
         this.repintarPase(); this.bienvenidaPase();
+        if (this.fueraDeLaApp()) setTimeout(() => this.toast(`<div><b>${esc(T('¿Jugás desde el ícono de inicio?'))}</b><br><small>${esc(T('Abrilo: el Pase ya está ahí también.'))}</small></div>`), 4000);
       } else this.toast(`<div><b>${esc(T('Recibimos tu pago'))}</b><br><small>${esc(T('El Pase se activa en unos minutos. Si no, escribime desde Ayuda.'))}</small></div>`);
+    },
+
+    /** En el iPhone con el juego en el inicio, ¿esta pestaña es Safari y no la app? */
+    fueraDeLaApp() { return /iPhone|iPad|iPod/.test(navigator.userAgent) && navigator.standalone === false; },
+    volverALaApp() {
+      const app = this.fueraDeLaApp();
+      this.modal(`<h3>${esc(T('¡PAGO RECIBIDO!'))}</h3><div class="modal-silabo" data-pose="happy"></div><p>${esc(app ? T('Volvé a Word Wizard desde el ícono de tu pantalla de inicio: lo que compraste ya te está esperando ahí.') : T('Volvé a Word Wizard donde lo estabas jugando: lo que compraste ya te está esperando ahí.'))}</p>`, [{ texto: 'Dale', clase: 'btn-primario' }]);
+    },
+    /**
+     * La app al volver al frente (v2.57): si salió a pagar hace poco y Mercado Pago no la trajo de vuelta (iPhone),
+     * trae las compras de la cuenta y, si llegó el Pase o el traje, festeja como si hubiera vuelto.
+     */
+    async pagoPendienteMP() {
+      if (this.playBilling || this.revisandoPagoMP || !this.tieneCuenta()) return;
+      let g = null;
+      try { g = JSON.parse(localStorage.getItem('ww.pagoMP') || 'null'); } catch (e) { return; }
+      if (!g || !g.plan || Date.now() - g.t > 2 * 3600e3) return;
+      const k = /^traje_/.test(g.plan) && Object.keys(Magos.PALETAS).find((x) => Magos.PALETAS[x].especial && Magos.PALETAS[x].especial.sku === g.plan);
+      const listo = () => (k ? this.tieneTraje(k) : this.tienePase());
+      if (listo()) { try { localStorage.removeItem('ww.pagoMP'); } catch (e) { /* nada */ } return; }
+      this.revisandoPagoMP = true;
+      try { await this.sincronizarCuenta(); } finally { this.revisandoPagoMP = false; }
+      if (!listo()) return;
+      try { localStorage.removeItem('ww.pagoMP'); } catch (e) { /* nada */ }
+      this.repintarPase();
+      if (k) { this.ponerTraje(k); this.modal(`<h3>¡GRACIAS!</h3><div class="modal-silabo" data-pose="happy" data-paleta="${k}"></div><p>${esc(T('{n} ya es tuyo. ¡Me encanta cómo te queda! 💚', { n: Magos.PALETAS[k].nombre }))}</p>`, [{ texto: '¡Vamos!', clase: 'btn-primario' }]); }
+      else this.bienvenidaPase();
     },
 
     /** El botón de baja del Pase mensual automático (17/11/2026): deja de cobrarse y el Pase sigue hasta fin de mes. */

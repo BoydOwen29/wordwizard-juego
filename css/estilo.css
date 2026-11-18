@@ -1671,3 +1671,17 @@ body.lugar-pradera #p-juego .hud, body.lugar-pradera #p-juego .progreso, body.lu
 .cap-tanda { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin: 6px 0 0; }
 .cap-tanda > .ic { width: 20px; height: 20px; }
 @media (prefers-reduced-motion: reduce) { .estrellas-piso span.nueva { animation-duration: .01s; } }
+
+/* ---- Mi Pase (v2.57, 18/11/2026): la fila en Mi mago y la gestión ---- */
+.mago-pase { display: flex; align-items: center; gap: 10px; width: 100%; margin: -4px 0 4px; padding: 9px 14px 9px 10px; border-radius: 16px; background: linear-gradient(#3a3320, #2a2614); border: 2px solid rgba(242,198,109,.55); color: #f6e6c0; font: 700 calc(13px * var(--letra, 1)) var(--texto-f); text-align: left; cursor: pointer; box-shadow: inset 0 1px 0 rgba(255,226,160,.25); }
+.mago-pase.activo { border-color: var(--oro); box-shadow: 0 0 12px rgba(242,198,109,.3), inset 0 1px 0 rgba(255,226,160,.35); }
+.mago-pase .sello-pase { width: 26px; height: 26px; margin: 0; }
+.mago-pase-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.mago-pase-txt small { font-weight: 600; color: #d9cfae; font-size: calc(11.5px * var(--letra, 1)); }
+.mago-pase em { font-style: normal; font-weight: 800; color: var(--oro); font-size: calc(12px * var(--letra, 1)); }
+.mago-pase:active { transform: translateY(1px); }
+.pase-estado { display: flex; justify-content: center; align-items: baseline; gap: 6px; margin: 4px 0 2px; font-size: calc(15px * var(--letra, 1)); }
+.pase-estado b { color: var(--oro); }
+.pase-gestion { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 8px; }
+.pase-link { background: none; border: 0; padding: 5px 8px; color: var(--texto-suave); font: 700 calc(12px * var(--letra, 1)) var(--texto-f); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ayuda-compras { text-align: center; margin: 4px 0 18px; color: var(--texto-suave); }
