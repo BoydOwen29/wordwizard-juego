@@ -66,7 +66,7 @@
   const $ = (id) => document.getElementById(id);
 
   const CONFIG = {
-    version: '2.57.0',
+    version: '2.58.0',
     diario: { tiempo: 180 },
     arcade: { tiempo: 75, tiempoJefe: 110, vidas: 3 },
     monedasEstrella: 3,   // v2.55: cada estrella nueva de un piso (Torre y capítulos), dentro del tope diario de la Torre
@@ -75,8 +75,10 @@
     // cuántas veces se puede usar cada poder en un mismo piso de la Torre: ayudan a destrabar, no reemplazan jugar
     limites: { pista: 2, tiempo: 1, ojo: 1, escudo: 1 },
     // archivo de desafíos: los últimos días gratis; el resto, con el Pase de Mago (docs/HOJA-DE-RUTA.md)
-    archivoGratis: 0, archivoDias: 30,   // 27/10/2026: sin días gratis (Owen): gratis es el desafío del día y las prácticas
-    trajeTemporada: 'ceibo',   // el traje de la temporada que viene con el Pase (Silabo lo luce en la pantalla del Pase)
+    archivoGratis: 0, archivoDias: Infinity,   // v2.58: con el Pase, todo el archivo desde el #1 (antes, 30 días)
+    // 27/10/2026: sin días gratis (Owen): gratis es el desafío del día y las prácticas
+    // el traje de la temporada que viene con el Pase (Silabo lo luce en la pantalla del Pase): sale de TEMPORADAS[].traje
+    get trajeTemporada() { return (WW.temporadaVigente() || {}).traje || 'ceibo'; },
     preciosMP: { mes: 3000, anio: 19900, traje: 1500, apoyo: 2500 },   // pesos; los mismos que en supabase/functions/mp-pagar (Fase 8)
     practicasGratis: 3,   // por día; con el Pase de Mago, sin límite (docs/MONETIZACION.md)
     practicasTester: 10,  // los testers de la prueba cerrada (entran una vez con el link ?tester=bosque)
@@ -105,9 +107,16 @@
   const ICONO_MISION = { palabra: 'libro', larga: 'objetivo', completa: 'trofeo', diario: 'calendario', piso: 'torre', combo: 'llama', practica: 'vela', puntos: 'estrella', seis: 'rayo' };
   // ícono de logro: medallón dibujado (logros-iconos.js); si falta, el emoji de siempre
   const iconoLogro = (l, bloq) => (window.WWLogrosIconos && WWLogrosIconos.SIMBOLOS && WWLogrosIconos.SIMBOLOS[l.id]) ? WWLogrosIconos.html(l.id, bloq) : (bloq ? '🔒' : l.icono);
-  // la flor de ceibo de la temporada (misma que escena.js, en chico)
-  const FLOR = '<svg class="ic flor-ceibo" viewBox="-12 -16 24 20"><path d="M0 0 Q-4 -7 -1 -13 Q3 -8 0 0Z" fill="#c9485b" stroke="#16262c" stroke-width="1.3"/><path d="M0 0 Q3 -4 5 -9 Q6 -4 0 0Z" fill="#e2737a" stroke="#16262c" stroke-width="1.2"/></svg>';
-  const iconoMision = (x) => x.temporada ? FLOR : ICONO_MISION[x.evento] ? WWIconos.html(ICONO_MISION[x.evento]) : x.icono;
+  // la pieza que se junta en cada temporada (las mismas de escena.js, en chico); TEMPORADAS[].icono elige cuál
+  const PIEZAS = {
+    ceibo: '<svg class="ic flor-ceibo" viewBox="-12 -16 24 20"><path d="M0 0 Q-4 -7 -1 -13 Q3 -8 0 0Z" fill="#c9485b" stroke="#16262c" stroke-width="1.3"/><path d="M0 0 Q3 -4 5 -9 Q6 -4 0 0Z" fill="#e2737a" stroke="#16262c" stroke-width="1.2"/></svg>',
+    jacaranda: '<svg class="ic flor-ceibo" viewBox="-10 -20 20 22"><path d="M0 0 C-6 -4 -7 -12 -5.5 -17 C-2 -20 2 -20 5.5 -17 C7 -12 6 -4 0 0Z" fill="#9d86d8" stroke="#16262c" stroke-width="1.6"/><ellipse cx="0" cy="-16.6" rx="4" ry="1.8" fill="#d6c8f4"/><path d="M0 0 C4 -1 8 -5 9 -9" stroke="#5f8a4f" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
+    luciernaga: '<svg class="ic flor-ceibo" viewBox="-14 -14 28 28"><circle cx="0" cy="4" r="11" fill="#f6e27a" opacity=".3"/><path d="M-2 -8 C-10 -12 -13 -4 -6 -2Z" fill="#dfebd6" stroke="#16262c" stroke-width="1.4"/><path d="M2 -8 C10 -12 13 -4 6 -2Z" fill="#dfebd6" stroke="#16262c" stroke-width="1.4"/><ellipse cx="0" cy="-5" rx="4" ry="5" fill="#3a3138" stroke="#16262c" stroke-width="1.6"/><ellipse cx="0" cy="4" rx="4.6" ry="5.4" fill="#f6e27a" stroke="#16262c" stroke-width="1.6"/><circle cx="-1.4" cy="2.6" r="1.4" fill="#fffbe0"/><path d="M-1.5 -10 L-3.5 -13 M1.5 -10 L3.5 -13" stroke="#16262c" stroke-width="1.3" stroke-linecap="round"/></svg>',
+    estrella: '<svg class="ic flor-ceibo" viewBox="-12 -12 24 24"><path d="M0 -10 L2.9 -3.6 L9.5 -3.1 L4.5 1.4 L5.9 8.1 L0 4.6 L-5.9 8.1 L-4.5 1.4 L-9.5 -3.1 L-2.9 -3.6Z" fill="#f2c66d" stroke="#16262c" stroke-width="1.8" stroke-linejoin="round"/><path d="M-1 -5 L-3 -1.5" stroke="#fff1bf" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  };
+  const temporadaPorId = (id) => WW.TEMPORADAS.find((t) => t.id === id) || null;
+  const iconoTemporada = (t) => PIEZAS[(t && t.icono) || 'ceibo'] || PIEZAS.ceibo;
+  const iconoMision = (x) => x.temporada ? iconoTemporada(temporadaPorId(x.temporada)) : ICONO_MISION[x.evento] ? WWIconos.html(ICONO_MISION[x.evento]) : x.icono;
   const azar = (arr) => arr[Math.floor(Math.random() * arr.length)];
   const WW_LUGARES = {
     lista: [
@@ -182,6 +191,7 @@
       this.magos.menu.visible = this.magos.juego.visible = this.magos.jefe.visible = false;
       this.temporada = WW.temporadaDe(new Date());
       if (window.WWEscena && this.temporada) WWEscena.temporada = this.temporada.escena;
+      if (this.temporada && this.temporada.color) { const r = document.documentElement.style; r.setProperty('--temp', this.temporada.color); r.setProperty('--temp-osc', this.temporada.oscuro || this.temporada.color); }
       if (window.WWEscena) { WWEscena.montar($('esc-atras'), $('esc-frente'), 'bosque'); WWEscena.intro(() => setTimeout(() => this.magos.titulo.animar('happy', 900), 2300)); }
       if (window.WWVida) { WWVida.montar($('vida'), $('fondo')); this.pintarVida(); }   // la primera pantalla no pasa por mostrar(): sin esto la araña y la luna arrancaban dormidas
       const logo = document.querySelector('#p-titulo .logo-titulo');
@@ -1170,7 +1180,7 @@
         const d = document.createElement('div');
         d.className = 'mision' + (x.hecha ? ' hecha' : '') + (x.temporada ? ' de-temporada' : '');
         const pct = Math.min(100, (x.progreso / x.meta) * 100);
-        d.innerHTML = `<span class="mision-icono">${iconoMision(x)}</span><div class="mision-info">${x.temporada ? '<small class="mision-tag">De temporada · +1 flor</small>' : ''}<span class="mision-texto">${esc(x.texto)}</span><div class="mision-barra"><div style="width:${pct}%"></div></div></div><span class="mision-n">${x.hecha ? '✓' : `${Math.min(x.progreso, x.meta)}/${x.meta}`}</span>`;
+        d.innerHTML = `<span class="mision-icono">${iconoMision(x)}</span><div class="mision-info">${x.temporada ? `<small class="mision-tag">De temporada · +1 ${esc((temporadaPorId(x.temporada) || {}).unidad || 'flor')}</small>` : ''}<span class="mision-texto">${esc(x.texto)}</span><div class="mision-barra"><div style="width:${pct}%"></div></div></div><span class="mision-n">${x.hecha ? '✓' : `${Math.min(x.progreso, x.meta)}/${x.meta}`}</span>`;
         cont.appendChild(d);
       }
       const comunes = m.lista.filter((x) => !x.temporada), hechas = comunes.filter((x) => x.hecha).length;
@@ -1181,7 +1191,7 @@
         pie.classList.toggle('oculto', !t);
         if (t) {
           const f = this.floresTemporada(), dias = Math.max(0, Math.round((new Date(t.hasta + 'T12:00:00') - new Date(this.hoy + 'T12:00:00')) / 864e5));
-          pie.innerHTML = `<b>${esc(t.nombre)}</b><div class="mision-barra"><div style="width:${Math.min(100, f / t.flores * 100)}%"></div></div><small>${f >= t.flores ? '¡Completaste la primavera!' : `${f}/${t.flores} flores · ${dias === 0 ? 'último día' : dias === 1 ? 'queda 1 día' : `quedan ${dias} días`}`}</small>`;
+          pie.innerHTML = `<b>${esc(t.nombre)}</b><div class="mision-barra"><div style="width:${Math.min(100, f / t.flores * 100)}%"></div></div><small>${f >= t.flores ? esc(t.fin) : `${f}/${t.flores} ${esc(t.piezas)} · ${dias === 0 ? 'último día' : dias === 1 ? 'queda 1 día' : `quedan ${dias} días`}`}</small>`;
         }
       }
       Estado.guardar();
@@ -1197,11 +1207,11 @@
       if (!t) return;
       const reg = (p.temporadas = p.temporadas || {})[t.id] = p.temporadas[t.id] || { flores: 0, premio: false };
       reg.flores += 1;
-      setTimeout(() => { Audio.mision(); this.toast(`<span>${FLOR}</span><div><b>Flor de ceibo</b><br><small>${reg.flores}/${t.flores} de la ${esc(t.nombre)}</small></div>`, 'logro'); }, 400);
+      setTimeout(() => { Audio.mision(); this.toast(`<span>${iconoTemporada(t)}</span><div><b>${esc(t.pieza)}</b><br><small>${reg.flores}/${t.flores} ${esc(t.de)} ${esc(t.nombre)}</small></div>`, 'logro'); }, 400);
       if (reg.flores >= t.flores && !reg.premio) {
         reg.premio = true;
         Estado.sumarMonedas(t.premio);
-        setTimeout(() => this.toast(`<span>${FLOR}</span><div><b>¡Completaste la primavera!</b><br><small>+${t.premio} ${WWIconos.html('moneda')}</small></div>`, 'logro'), 1800);
+        setTimeout(() => this.toast(`<span>${iconoTemporada(t)}</span><div><b>${esc(t.fin)}</b><br><small>+${t.premio} ${WWIconos.html('moneda')}</small></div>`, 'logro'), 1800);
       }
     },
 
@@ -2742,6 +2752,7 @@
       for (const [k, v] of Object.entries(Magos.PALETAS)) {
         if (!v.especial) continue;
         const tiene = this.tieneTraje(k);
+        if (v.especial.desde && this.hoy < v.especial.desde && !tiene) continue;   // traje de una temporada que todavía no empezó
         const d = document.createElement('div');
         d.className = 'tienda-item traje especial' + (tiene ? ' tiene' : '') + (v.especial.apoyo ? ' apoyo' : ''); d.dataset.k = k;
         const sub = (v.especial.apoyo ? 'Invitale un mate a Silabo: para quien quiera bancar el juego' : `Temporada: ${v.especial.temporada}`)
@@ -2804,7 +2815,9 @@
     tieneTraje(k) {
       const p = Estado.perfil, v = Magos.PALETAS[k];
       if (!v) return false;
-      if (v.especial) return !!((p.trajes && p.trajes[k]) || (p.derechos && p.derechos[v.especial.sku]) || (window.WWCompras && WWCompras.tiene(v.especial.sku)));
+      // v2.58: el traje de la temporada viene con el Pase y queda para siempre (p.pase.trajes: los que se le dieron)
+      if (v.especial) return !!((p.trajes && p.trajes[k]) || (p.derechos && p.derechos[v.especial.sku]) || (window.WWCompras && WWCompras.tiene(v.especial.sku))
+        || (p.pase && p.pase.trajes && p.pase.trajes[k]) || (k === CONFIG.trajeTemporada && this.tienePase()));
       return v.nivel < 100 && (p.nivel >= v.nivel || !!(p.trajes && p.trajes[k]));
     },
 

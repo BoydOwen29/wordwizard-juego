@@ -484,6 +484,26 @@
       P(k, 'M14.8 18.4 C19.4 14.6 23.2 10.6 23.6 5.8 C19.2 7.6 15.8 12 14.8 18.4Z', k.coralSh) +
       P(k, 'M14.8 18.4 C12 19.4 9.4 22 8.6 25 C12 24.4 14.2 21.8 14.8 18.4Z', k.coral),
 
+    // Fiestas del Bosque: una estrella dorada colgada de una tira de lucecitas
+    fiestas: (k) =>
+      P(k, 'M3 7 Q16 15 29 7', null, 1.6) +
+      P(k, 'M7.6 9.6 m-2 0 a2 2.6 0 1 0 4 0 a2 2.6 0 1 0 -4 0', k.coral, 1.4) +
+      P(k, 'M24.4 9.6 m-2 0 a2 2.6 0 1 0 4 0 a2 2.6 0 1 0 -4 0', k.salviaCl, 1.4) +
+      P(k, 'M16 11 V13.5', null, 1.6) +
+      P(k, estrella(16, 21, 8.4, .46), k.oro) +
+      P(k, 'M13.6 17.4 L12.6 19.8', k.oroLi, 1.4),
+
+    // Verano del Jacarandá: tres campanitas lilas en su ramita
+    jacaranda: (k) =>
+      P(k, 'M16 29 C16 24 17 19 21 14', null, 2.2) +
+      P(k, 'M17.4 22 C21 21.6 24.6 23 26 26 C22.4 26.6 19.2 25.4 17.4 22Z', k.salvia) +
+      P(k, 'M9 17 C5 14 5 8 6.4 5 C8.6 3.4 11.4 3.6 12.8 5.6 C14 9 13 14 9 17Z', k.violeta) +
+      F('M7.4 5.4 C8.8 4.6 10.6 4.6 11.8 5.6 C10.6 6.6 8.6 6.6 7.4 5.4Z', k.violetaLi) +
+      P(k, 'M21 14 C17.6 11.4 17.4 6.6 18.8 4.2 C20.8 3 23.2 3.2 24.4 5 C25.4 8 24.4 11.8 21 14Z', k.violeta) +
+      F('M19.4 4.6 C20.6 3.8 22.4 3.8 23.6 4.8 C22.4 5.8 20.6 5.8 19.4 4.6Z', k.violetaLi) +
+      P(k, 'M15.2 20 C12.4 17.8 12.4 13.6 13.6 11.6 C15.2 10.6 17.2 10.8 18.2 12.2 C19 14.8 18.2 18 15.2 20Z', k.violetaSh) +
+      F('M14.2 11.9 C15.2 11.2 16.6 11.2 17.6 12 C16.6 12.8 15.2 12.8 14.2 11.9Z', k.violetaLi),
+
     // La Pradera tiene camino: el cartel de dos flechas sobre el pasto
     pradera: (k) =>
       T(k, 'M15 28.5 V9', k.madera, 1.6) +

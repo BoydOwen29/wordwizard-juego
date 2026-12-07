@@ -150,10 +150,36 @@
       `<path d="M0 0 Q${n1(3 * s)} ${n1(-4 * s)} ${n1(5 * s)} ${n1(-9 * s)} Q${n1(6 * s)} ${n1(-4 * s)} 0 0Z" fill="#e2737a"${sw ? ` stroke="${L}" stroke-width="${n1(sw * .5)}" stroke-linejoin="round"` : ''}/></g>`;
   }
 
+  // Flor de jacarandá: una campanita lila con la boca más clara (verano en las calles de Buenos Aires)
+  function florJacaranda(x, y, s, rot, sw) {
+    const st = sw ? ` stroke="${L}" stroke-width="${n1(sw * .55)}" stroke-linejoin="round"` : '';
+    return `<g transform="translate(${n1(x)} ${n1(y)}) rotate(${n1(rot)})">` +
+      `<path d="M0 0 Q${n1(-4.4 * s)} ${n1(-4 * s)} ${n1(-3.8 * s)} ${n1(-10 * s)} Q0 ${n1(-12 * s)} ${n1(3.8 * s)} ${n1(-10 * s)} Q${n1(4.4 * s)} ${n1(-4 * s)} 0 0Z" fill="#9d86d8"${st}/>` +
+      `<ellipse cx="0" cy="${n1(-9.8 * s)}" rx="${n1(2.6 * s)}" ry="${n1(1.2 * s)}" fill="#d6c8f4"/></g>`;
+  }
+  const FLORES = { ceibo: florCeibo, jacaranda: florJacaranda };
+
+  // Luciérnaga del verano: un puntito que titila con su halo (las del canvas siguen aparte)
+  function brillo(x, y, r, rnd) {
+    return `<g class="esc-titila" style="animation-delay:-${n1(rnd() * 4)}s;animation-duration:${n1(2 + rnd() * 2.5)}s"><circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(r * 3.4)}" fill="#f6e27a" opacity=".16"/><circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(r * 1.7)}" fill="#f6e27a" opacity=".35"/><circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(r)}" fill="#fff6c2"/></g>`;
+  }
+
+  // Guirnalda de lucecitas de colores colgada entre dos puntos (Fiestas)
+  function guirnalda(x0, y0, x1, y1, panza, n, rnd) {
+    const cx = (x0 + x1) / 2, cy = Math.max(y0, y1) + panza, cols = ['#e0584f', '#f2c66d', '#5fb38a', '#7fb2e0', '#f3f6ee'];
+    let out = `<path d="M${n1(x0)} ${n1(y0)} Q${n1(cx)} ${n1(cy)} ${n1(x1)} ${n1(y1)}" stroke="${L}" stroke-width="2.4" fill="none"/>`;
+    for (let i = 1; i < n; i++) {
+      const t = i / n, u = 1 - t, bx = u * u * x0 + 2 * u * t * cx + t * t * x1, by = u * u * y0 + 2 * u * t * cy + t * t * y1, col = cols[i % cols.length];
+      out += `<g class="esc-ventana" style="animation-delay:-${n1(rnd() * 2.6)}s"><circle cx="${n1(bx)}" cy="${n1(by + 6)}" r="9" fill="${col}" opacity=".22"/><rect x="${n1(bx - 1.8)}" y="${n1(by - 1)}" width="3.6" height="3.4" fill="${L}"/><ellipse cx="${n1(bx)}" cy="${n1(by + 6)}" rx="3.4" ry="4.6" fill="${col}" stroke="${L}" stroke-width="1.6"/></g>`;
+    }
+    return out;
+  }
+
   // Ceibo: tronco retorcido que se abre en ramas y copa ancha y despareja, verde oliva (para que no se confunda con
   // los pinos) y salpicada de racimos rojos. Mismo trazo que el resto: tonos planos y contorno.
-  function ceibo(x, y, h, w, cerca, sw, rnd, flores) {
-    const hoja = cerca ? '#2e4d3b' : '#4b6f56', hojaSh = cerca ? '#243f30' : '#3e5e48', corteza = cerca ? '#5a4638' : '#6b5646';
+  function ceibo(x, y, h, w, cerca, sw, rnd, flores, tipo) {
+    const jac = tipo === 'jacaranda', flor = jac ? florJacaranda : florCeibo;
+    const hoja = jac ? (cerca ? '#6c5a9e' : '#8a77bf') : cerca ? '#2e4d3b' : '#4b6f56', hojaSh = jac ? (cerca ? '#57478a' : '#7362a8') : cerca ? '#243f30' : '#3e5e48', corteza = cerca ? '#5a4638' : '#6b5646';
     const tr = h * .5, tw = w * .07;
     const tronco = `M${n1(x - tw)} ${n1(y)} Q${n1(x - tw * 2)} ${n1(y - tr * .4)} ${n1(x - tw * .4)} ${n1(y - tr * .62)}` +
       ` Q${n1(x - w * .22)} ${n1(y - tr * .8)} ${n1(x - w * .3)} ${n1(y - tr * 1.05)} L${n1(x - w * .22)} ${n1(y - tr * 1.08)} Q${n1(x - w * .12)} ${n1(y - tr * .86)} ${n1(x - tw * .2)} ${n1(y - tr * .78)}` +
@@ -171,10 +197,10 @@
     out += circ(hoja);
     out += copa.map(([cx, cy, r]) => `<circle cx="${n1(cx + r * .22)}" cy="${n1(cy + r * .32)}" r="${n1(r * .66)}" fill="${hojaSh}"/>`).join('');
     if (flores) {
-      const n = Math.round(8 + w / 9), s = Math.min(1.7, Math.max(.75, w / 85));
+      const n = Math.round((jac ? 14 : 8) + w / (jac ? 6 : 9)), s = Math.min(1.7, Math.max(.75, w / 85)) * (jac ? .8 : 1);
       for (let i = 0; i < n; i++) {
         const [cx, cy, r] = copa[Math.floor(rnd() * copa.length)], a = -Math.PI * (.05 + rnd() * .9), d = r * (.35 + rnd() * .6);
-        out += florCeibo(cx + Math.cos(a) * d, cy + Math.sin(a) * d + 9 * s, s, -35 + rnd() * 70, sw);
+        out += flor(cx + Math.cos(a) * d, cy + Math.sin(a) * d + 9 * s, s, -35 + rnd() * 70, sw);
       }
     }
     return out;
@@ -194,7 +220,9 @@
   /**
    * Genera el HTML de las capas para un tamaño y un lugar.
    * temp (temporada, solo en el bosque): { medio: cada cuántos árboles del medio va un ceibo, cerca: índice del árbol
-   * grande que pasa a ser ceibo, suelo: flores rojas en el pasto, petalos: cuántas flores caen }. Sin temp, el bosque de siempre.
+   * grande que pasa a ser ceibo, suelo: flores rojas en el pasto, petalos: cuántas flores caen, arbol: 'ceibo' o 'jacaranda'
+   * (y su flor), luces: luciérnagas quietas que titilan, guirnalda: lucecitas de colores entre los árboles grandes,
+   * estrellas: cada cuántos pinos del medio llevan estrella y bolitas }. Sin temp, el bosque de siempre.
    */
   function generar(W0, H0, lugar, temp) {
     LUG = LUGARES[lugar] || LUGARES.bosque;
@@ -287,8 +315,14 @@
     const nMedio = Math.max(5, Math.round(W / 58));
     for (let i = 0; i < nMedio; i++) {
       const x = (i + .2 + rnd() * .6) * W / nMedio, h = (70 + rnd() * 50) * esc, y = yMedio + rnd() * H * .04;
-      const esCeibo = T.medio && i % T.medio === 1;
-      medio += `<g class="esc-arbol" data-x="${n1(x - M)}" style="--d:${n1(5 + rnd() * 3)}s;animation-delay:-${n1(rnd() * 6)}s">${esCeibo ? ceibo(x, y, h * .95, h * .95, false, 2.5, rnd, true) : arbol(x, y, h, h * .52, C.medio, C.medioSh, 2.5)}</g>`;
+      const esCeibo = T.medio && i % T.medio === 1, conEstrella = !esCeibo && T.estrellas && C.arbol === 'pino' && i % T.estrellas === 0;
+      let adorno = '';
+      if (conEstrella) {
+        const cols = ['#e0584f', '#f2c66d', '#7fb2e0'];
+        for (let k = 0; k < 4; k++) { const f = .3 + k * .17, dx = (rnd() - .5) * h * .52 * (1 - f) * .8; adorno += `<circle cx="${n1(x + dx)}" cy="${n1(y - h * f)}" r="${n1(2.6 * esc)}" fill="${cols[k % 3]}" stroke="${L}" stroke-width="1.3"/>`; }
+        adorno += `<path class="esc-ventana" d="${estrella(x, y - h - 3, 7 * esc)}" fill="#f2c66d" stroke="${L}" stroke-width="1.8"/>`;
+      }
+      medio += `<g class="esc-arbol" data-x="${n1(x - M)}" style="--d:${n1(5 + rnd() * 3)}s;animation-delay:-${n1(rnd() * 6)}s">${esCeibo ? ceibo(x, y, h * .95, h * .95, false, 2.5, rnd, true, T.arbol) : arbol(x, y, h, h * .52, C.medio, C.medioSh, 2.5)}${adorno}</g>`;
     }
     medio += `<g class="esc-niebla-b"><ellipse cx="${n1(W * .6)}" cy="${n1(yMedio + 14)}" rx="${n1(W * .5)}" ry="${n1(H * .03)}" fill="${C.niebla}" opacity=".2"/></g>`;
     if (C.agua) {
@@ -324,7 +358,7 @@
     lados.forEach((fx, i) => {
       const x = W * fx, h = (i % 2 ? 160 : 210) * esc * (W0 > H0 ? 1.4 : 1), y = ySuelo + 10 + rnd() * 10;
       const esCeibo = T.cerca !== undefined && i === T.cerca;
-      cerca += `<g class="esc-arbol grande" data-x="${n1(x - M)}" style="--d:${n1(6 + rnd() * 3)}s;animation-delay:-${n1(rnd() * 6)}s">${esCeibo ? ceibo(x, y, h * 1.25, h * 1.15, true, 3, rnd, true) : arbol(x, y, h, h * .5, C.cerca, C.cercaSh, 3)}</g>`;
+      cerca += `<g class="esc-arbol grande" data-x="${n1(x - M)}" style="--d:${n1(6 + rnd() * 3)}s;animation-delay:-${n1(rnd() * 6)}s">${esCeibo ? ceibo(x, y, h * 1.25, h * 1.15, true, 3, rnd, true, T.arbol) : arbol(x, y, h, h * .5, C.cerca, C.cercaSh, 3)}</g>`;
     });
     if (C.buho) {
       const bx = W * lados[1] + 4, by = ySuelo - 70 * esc;
@@ -350,14 +384,27 @@
         : `<path d="M${n1(x - 5)} ${n1(y)} Q${n1(x - 4)} ${n1(y - 7)} ${n1(x - 6)} ${n1(y - 10)} M${n1(x)} ${n1(y)} Q${n1(x + 1)} ${n1(y - 9)} ${n1(x)} ${n1(y - 13)} M${n1(x + 5)} ${n1(y)} Q${n1(x + 5)} ${n1(y - 6)} ${n1(x + 7)} ${n1(y - 9)}" stroke="${C.sueloLuz}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
     }
 
+    const florT = FLORES[T.arbol] || florCeibo;
     if (T.suelo) {
-      for (let i = 0; i < T.suelo; i++) cerca += florCeibo(rnd() * W, ySuelo + 10 + rnd() * H * .05, .8 + rnd() * .3, -50 + rnd() * 100, 2);
+      for (let i = 0; i < T.suelo; i++) cerca += florT(rnd() * W, ySuelo + 10 + rnd() * H * .05, .8 + rnd() * .3, -50 + rnd() * 100, 2);
     }
     if (T.petalos) {
       for (let i = 0; i < T.petalos; i++) {
         const x = rnd() * W, dur = 9 + rnd() * 8;
-        cerca += `<g class="esc-petalo" style="--px:${n1(x)}px;--deriva:${n1((rnd() - .5) * 120)}px;--h:${H}px;animation-duration:${n1(dur)}s;animation-delay:-${n1(rnd() * dur)}s">${florCeibo(0, 0, .75 + rnd() * .4, rnd() * 360, 1.6)}</g>`;
+        cerca += `<g class="esc-petalo" style="--px:${n1(x)}px;--deriva:${n1((rnd() - .5) * 120)}px;--h:${H}px;animation-duration:${n1(dur)}s;animation-delay:-${n1(rnd() * dur)}s">${florT(0, 0, .75 + rnd() * .4, rnd() * 360, 1.6)}</g>`;
       }
+    }
+    if (T.luces) {
+      for (let i = 0; i < T.luces; i++) {
+        const lejosL = i % 3 === 0, x = rnd() * W, y = lejosL ? yMedio - H * (.02 + rnd() * .12) : ySuelo - H * (.02 + rnd() * .2);
+        if (lejosL) medio += brillo(x, y, 2 * esc, rnd); else cerca += brillo(x, y, 3 * esc, rnd);
+      }
+    }
+    if (T.guirnalda) {
+      // cuelga de afuera del cuadro, como una tira de lucecitas sobre el claro (dos tramos en horizontal)
+      const yG = H * (W0 > H0 ? .1 : .16), p = H * (W0 > H0 ? .1 : .07);
+      cerca = (W0 > H0 ? guirnalda(-10, yG, W / 2, yG - 8, p, 11, rnd) + guirnalda(W / 2, yG - 8, W + 10, yG, p, 11, rnd)
+        : guirnalda(-10, yG, W + 10, yG - 6, p, 13, rnd)) + cerca;
     }
 
     return {

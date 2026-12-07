@@ -24,7 +24,7 @@
   const somb = (hex, k) => mezclar(hex, '#16262c', k == null ? .22 : k);
   let idClip = 0;
   let P = false; // pulido activo durante el render
-  let ADORNO = null; // accesorio de los trajes especiales (flor, sol, pompon, calabaza, mate)
+  let ADORNO = null; // accesorio de los trajes especiales (flor, jacaranda, sol, pompon, calabaza, mate)
 
   /** Accesorios que van sobre el sombrero (en sus coordenadas: giran con él). */
   function adornoSombrero() {
@@ -35,6 +35,10 @@
       let rayos = '';
       for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, r1 = 8.5, r2 = i % 2 ? 12 : 14; rayos += `M${(99 + Math.cos(a) * r1).toFixed(1)} ${(107 + Math.sin(a) * r1).toFixed(1)} L${(99 + Math.cos(a) * r2).toFixed(1)} ${(107 + Math.sin(a) * r2).toFixed(1)} `; }
       return `<g transform="translate(99 107) scale(1.3) translate(-99 -107)"><path d="${rayos}" stroke="${L}" stroke-width="5" stroke-linecap="round"/><path d="${rayos}" stroke="#f2c66d" stroke-width="2.4" stroke-linecap="round"/><circle cx="99" cy="107" r="8" fill="#f2c66d" stroke="${L}" stroke-width="3"/><circle cx="97" cy="105" r="2.6" fill="#ffe6a8"/></g>`;
+    }
+    if (ADORNO === 'jacaranda') {   // ramito de jacarandá en la banda: tres campanitas lilas y una hojita
+      const bell = (x, y, r) => `<g transform="translate(${x} ${y}) rotate(${r})">${S('M0 0 C-6 -4 -6 -12 -5 -16 C-2 -19 2 -19 5 -16 C6 -12 6 -4 0 0Z', '#9d86d8', 3)}<ellipse cx="0" cy="-15.6" rx="3.6" ry="1.7" fill="#d6c8f4"/></g>`;
+      return `<g transform="translate(70 110) rotate(-10) scale(.9)">${S('M0 -2 C8 -6 14 -14 14 -22 C6 -18 2 -12 0 -2Z', '#5f8a4f', 2.6)}${bell(-8, -2, -40)}${bell(6, -4, 30)}${bell(-1, -8, -4)}</g>`;
     }
     if (ADORNO === 'pompon') {   // pompón de algodón en la punta (Navidad)
       return `<circle cx="101" cy="9" r="9" fill="#f3f6ee" stroke="${L}" stroke-width="3.6"/><circle cx="98" cy="6" r="3" fill="#ffffff"/><path d="M106 12 C104 15 100 16 97 15" stroke="#d7dfd6" stroke-width="2" fill="none" stroke-linecap="round"/>`;

@@ -43,6 +43,8 @@
     { id: 'practicante', icono: '🧘', nombre: 'Practicante', desc: 'Jugá 10 partidas de práctica.', cond: (p) => p.practica.partidas >= 10 },
     { id: 'misiones5', icono: '📋', nombre: 'Recadero', desc: 'Completá 5 misiones diarias.', cond: (p) => (p.stats.misiones || 0) >= 5 },
     { id: 'ceibo', icono: '🌺', nombre: 'Primavera del Ceibo', desc: 'Juntá 20 flores de ceibo en la temporada de primavera.', cond: (p) => ((p.temporadas && p.temporadas.ceibo && p.temporadas.ceibo.flores) || 0) >= 20 },
+    { id: 'fiestas', icono: '⭐', nombre: 'Fiestas del Bosque', desc: 'Juntá 15 estrellitas en la temporada de las Fiestas.', cond: (p) => ((p.temporadas && p.temporadas.fiestas && p.temporadas.fiestas.flores) || 0) >= 15 },
+    { id: 'jacaranda', icono: '💜', nombre: 'Verano del Jacarandá', desc: 'Juntá 20 flores de jacarandá en la temporada de verano.', cond: (p) => ((p.temporadas && p.temporadas.jacaranda && p.temporadas.jacaranda.flores) || 0) >= 20 },
     { id: 'pradera', icono: '🪧', nombre: 'La Pradera tiene camino', desc: 'Terminá el capítulo 1 de Aventura, con Tomillo.', cond: (p) => !!(p.capitulos && p.capitulos.pradera && p.capitulos.pradera.terminado) },
     { id: 'laguna', icono: '🌺', nombre: 'La laguna florece', desc: 'Terminá el capítulo 2 de Aventura, con Doña Lenta.', cond: (p) => !!(p.capitulos && p.capitulos.laguna && p.capitulos.laguna.terminado) },
     { id: 'pueblito', icono: '🍞', nombre: 'Pan para el pueblito', desc: 'Terminá el capítulo 3 de Aventura, con Don Hornero.', cond: (p) => !!(p.capitulos && p.capitulos.pueblito && p.capitulos.pueblito.terminado) },

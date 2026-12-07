@@ -279,11 +279,25 @@
   const BONUS_TODAS_MISIONES = 25;
 
   // ------------------------------------------------------------ temporadas
-  // Cada temporada tiene fechas, cómo se ve el bosque (escena.js) y una misión diaria extra que da flores; con
-  // `flores` flores en la temporada se gana el logro y `premio` monedas. Nada da ventaja en el ranking.
+  // Cada temporada tiene fechas, cómo se ve el bosque (escena.js) y una misión diaria extra que da una pieza (flor,
+  // luciérnaga...); con `flores` piezas en la temporada se gana el logro y `premio` monedas. Nada da ventaja en el ranking.
+  // Textos: pieza (el aviso), unidad (la misión: "+1 flor"), piezas (plural del progreso), de ("de la" / "del" + nombre),
+  // fin (al completarla). icono: la pieza en chico (PIEZAS en app.js). color/oscuro: la misión y la barra.
+  // Cada temporada nueva: entrada acá, logro en logros.js (+ ícono), traje (el del Pase; si es nuevo, en mago.js, mp-pagar y validar-compra) y textos en i18n-en/pt.
   const TEMPORADAS = [
-    { id: 'ceibo', nombre: 'Primavera del Ceibo', desde: '2026-10-12', hasta: '2026-11-30', escena: { medio: 3, suelo: 8 }, flores: 20, premio: 300 },
+    { id: 'ceibo', nombre: 'Primavera del Ceibo', desde: '2026-10-12', hasta: '2026-11-30', escena: { medio: 3, suelo: 8 }, flores: 20, premio: 300,
+      pieza: 'Flor de ceibo', unidad: 'flor', piezas: 'flores', de: 'de la', fin: '¡Completaste la primavera!', icono: 'ceibo', color: '#c9485b', oscuro: '#a33849', traje: 'ceibo' },
+    // 07/12/2026 (Owen): Fiestas hasta Reyes y el Jacarandá en enero (lab/temporada-verano.html)
+    { id: 'fiestas', nombre: 'Fiestas del Bosque', desde: '2026-12-08', hasta: '2027-01-06', escena: { guirnalda: true, estrellas: 2 }, flores: 15, premio: 300,
+      pieza: 'Estrellita', unidad: 'estrellita', piezas: 'estrellitas', de: 'de las', fin: '¡Completaste las Fiestas!', icono: 'estrella', color: '#d9534a', oscuro: '#b23a3a', traje: 'navidad' },
+    { id: 'jacaranda', nombre: 'Verano del Jacarandá', desde: '2027-01-07', hasta: '2027-02-28', escena: { arbol: 'jacaranda', medio: 3, cerca: 2, petalos: 12, suelo: 10 }, flores: 20, premio: 300,
+      pieza: 'Flor de jacarandá', unidad: 'flor', piezas: 'flores', de: 'del', fin: '¡Completaste el verano!', icono: 'jacaranda', color: '#8a72cc', oscuro: '#6a54a8', traje: 'jacaranda' },
   ];
+  /** La temporada de hoy o, entre temporadas, la última que pasó (para el traje del Pase). */
+  function temporadaVigente(fecha) {
+    const c = claveDia(fecha || new Date());
+    return temporadaDe(fecha) || TEMPORADAS.filter((t) => t.desde <= c).pop() || TEMPORADAS[0];
+  }
   function temporadaDe(fecha) {
     const c = claveDia(fecha || new Date());
     return TEMPORADAS.find((t) => c >= t.desde && c <= t.hasta) || null;
@@ -331,7 +345,7 @@
     claveDia, numeroDia, palabraDelDia,
     puntosPalabra, totalPosible, rangoPorPct, siguienteRango,
     xpParaNivel, nivelPorXp, tituloNivel,
-    PLANTILLAS_MISIONES, RECOMPENSA_MISION, BONUS_TODAS_MISIONES, misionesDelDia, TEMPORADAS, temporadaDe,
+    PLANTILLAS_MISIONES, RECOMPENSA_MISION, BONUS_TODAS_MISIONES, misionesDelDia, TEMPORADAS, temporadaDe, temporadaVigente,
     esPisoJefe, nombreJefe,
     Diccionario,
   };
