@@ -44,9 +44,31 @@
       headers: { apikey: R.CONFIG.key, 'Content-Type': 'application/json' },
       body: JSON.stringify(d),
     });
-    // con la zona horaria (de qué país se juega); si la base todavía no la conoce, sin ella
-    mandar(Object.assign({ p_zona: zona() }, datos)).then((r) => { if (!r.ok) return mandar(datos); }).catch(() => { /* sin internet: no importa */ });
+    // con la zona horaria (de qué país se juega) y el origen; si la base todavía no los conoce, sin ellos
+    const conZona = Object.assign({ p_zona: zona() }, datos);
+    mandar(Object.assign({ p_origen: origen() }, conZona))
+      .then((r) => { if (!r.ok) return mandar(conZona).then((r2) => { if (!r2.ok) return mandar(datos); }); })
+      .catch(() => { /* sin internet: no importa */ });
   }
+
+  /**
+   * De dónde llegó este dispositivo (07/12/2026, para medir los anuncios): la app de Android 1.0.4 abre el juego con
+   * ?origen=anuncio | play | otro-<fuente> (sale del "install referrer" de Play); en la web, ?origen= o ?de= en el link.
+   * Se guarda el primero y no cambia más.
+   */
+  const LS_ORIGEN = 'ww.origen';
+  function origen() {
+    try {
+      let o = localStorage.getItem(LS_ORIGEN);
+      if (!o) {
+        const q = new URLSearchParams(location.search);
+        const v = (q.get('origen') || q.get('de') || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 30);
+        if (v) { o = v; localStorage.setItem(LS_ORIGEN, o); }
+      }
+      return o || null;
+    } catch (e) { return null; }
+  }
+  origen();   // al cargar, antes de que algo cambie la dirección
 
   /** La zona horaria del dispositivo (America/Argentina/Buenos_Aires…): el país, sin ubicación exacta. */
   function zona() { try { return (Intl.DateTimeFormat().resolvedOptions().timeZone || '').slice(0, 40) || null; } catch (e) { return null; } }

@@ -47,13 +47,13 @@
   const LOCAL = {
     es: { base: 'CAMINAR', arma: 'CAMA', ejemplos: ['cama', 'mina', 'rima'], y: 'y', letras: 'ABCDEFGHIJLMNÑOPRSTUV',
       torre: 'Torre Arcana', piso: 'Piso', palabras: 'palabras', jefe: (n) => `${n} jefe${n > 1 ? 's' : ''}`, reto: '¿Me superás?', racha: 'racha',
-      guia: 'plato', guiaPrimera: 'palo' },
+      guia: 'plato', guiaPrimera: 'palo', mago: 'Mago', nombres: ['Musgo', 'Helecho', 'Ceibo', 'Zorzal', 'Lechuza', 'Bruma', 'Hornero', 'Junco', 'Tomillo', 'Cardo', 'Nogal', 'Benteveo', 'Tero', 'Piñón', 'Aromo', 'Tala'] },
     en: { base: 'PLANETS', arma: 'PLAN', ejemplos: ['plan', 'lane', 'slant'], y: 'and', letras: 'ABCDEFGHIKLMNOPRSTUWY',
       torre: 'Arcane Tower', piso: 'Floor', palabras: 'words', jefe: (n) => `${n} boss${n > 1 ? 'es' : ''}`, reto: 'Can you beat me?', racha: 'streak',
-      guia: 'tiger', guiaPrimera: 'tire' },
+      guia: 'tiger', guiaPrimera: 'tire', mago: 'Wizard', nombres: ['Moss', 'Fern', 'Owl', 'Mist', 'Pine', 'Robin', 'Thyme', 'Wren', 'Oak', 'Reed', 'Cedar', 'Finch', 'Willow', 'Acorn', 'Ivy', 'Lark'] },
     pt: { base: 'PLANETA', arma: 'PENA', ejemplos: ['pena', 'tela', 'planta'], y: 'e', letras: 'ABCDEFGHIJLMNOPRSTUVÇ',
       torre: 'Torre Arcana', piso: 'Andar', palabras: 'palavras', jefe: (n) => `${n} chef${n > 1 ? 'ões' : 'ão'}`, reto: 'Consegue me superar?', racha: 'sequência',
-      guia: 'pedra', guiaPrimera: 'pera' },
+      guia: 'pedra', guiaPrimera: 'pera', mago: 'Mago', nombres: ['Musgo', 'Coruja', 'Névoa', 'Pinho', 'Junco', 'Tomilho', 'Sabiá', 'Cedro', 'Ipê', 'Bruma', 'Hera', 'Lírio', 'Carvalho', 'Orvalho', 'Jasmim', 'Trevo'] },
   }[window.WWI18n.idioma] || {};
   /** Clave del desafío diario en el perfil: cada idioma tiene el suyo (en español, solo la fecha, como siempre). */
   const K = (fecha) => (IDIOMA_DATOS === 'es' ? fecha : `${IDIOMA_DATOS}:${fecha}`);
@@ -66,7 +66,7 @@
   const $ = (id) => document.getElementById(id);
 
   const CONFIG = {
-    version: '2.58.0',
+    version: '2.59.0',
     diario: { tiempo: 180 },
     arcade: { tiempo: 75, tiempoJefe: 110, vidas: 3 },
     monedasEstrella: 3,   // v2.55: cada estrella nueva de un piso (Torre y capítulos), dentro del tope diario de la Torre
@@ -562,12 +562,11 @@
       const p = nombres.length === 1 ? (Estado.perfil && Estado.perfil.nombre === nombres[0] ? Estado.perfil : Estado.cargar(nombres[0])) : null;
       const jugar = $('btn-jugar');
       $('titulo-mago').classList.toggle('oculto', !p);
-      jugar.classList.toggle('oculto', !p);
-      $('form-nombre').classList.toggle('oculto', nombres.length > 0);
+      jugar.classList.toggle('oculto', !p && nombres.length > 0);
       if (p) {
         this.pintarTarjetaTitulo(p);
         jugar.onclick = () => { Audio.despertar(); Audio.click(); this.entrar(p.nombre); };
-      }
+      } else if (!nombres.length) jugar.onclick = () => { Audio.despertar(); Audio.click(); this.primeraVez(); };
       this.pintarCuentaTitulo();
       // después de la entrada del logo y de Silabo (si no, el cartel tapa la intro a medio dibujar)
       if (nombres.length > 1) setTimeout(() => this.elegirMago(), $('p-titulo').classList.contains('con-intro') ? 3300 : 300);
@@ -642,6 +641,51 @@
       if (window.WWCompras && !(window.WWCuenta && WWCuenta.de(p.creado || p.nombre))) WWCompras.olvidarCuenta();
       this.renderPerfiles();
     },
+
+    /**
+     * Sin mago en el dispositivo (v2.59, 08/12/2026): un toque en "Jugar" y se juega. Antes había que escribir un nombre
+     * antes de ver el juego, y la mitad de los que llegaban por el anuncio se iba sin jugar. El mago nace con un nombre
+     * del bosque ("Mago Zorzal 27") y el nombre propio se pide al terminar el primer desafío, cuando entra al ranking.
+     */
+    primeraVez() {
+      if (Object.keys(Estado.todos()).length) return this.renderPerfiles();   // un solo mago por dispositivo
+      const nombre = this.nombreAuto();
+      this.entrar(nombre);
+      if (!Estado.perfil) return;
+      Estado.perfil.nombreAuto = true; Estado.guardar();
+      this.jugarDiario();   // sin mago no hay tutorial hecho: arranca la partida guiada y sigue con el desafío
+    },
+    nombreAuto() {
+      const n = `${LOCAL.mago || 'Mago'} ${azar(LOCAL.nombres || ['Musgo'])} ${10 + Math.floor(Math.random() * 90)}`;
+      return n.slice(0, 16);
+    },
+    /** Al terminar el primer desafío con el nombre automático: cómo quiere aparecer en el ranking (una sola vez). */
+    pedirNombre(envio, intentos) {
+      const p = Estado.perfil;
+      if (!p || !p.nombreAuto || this.pantalla !== 'p-resultado') return;
+      if (!$('modal').classList.contains('oculto')) {   // otro aviso abierto (nivel, logro): se espera a que se cierre
+        if ((intentos || 0) < 20) setTimeout(() => this.pedirNombre(envio, (intentos || 0) + 1), 900);
+        return;
+      }
+      p.nombreAuto = false; Estado.guardar();
+      this.modal(`<h3>${esc(T('¡ESTÁS EN EL RANKING!'))}</h3><div class="modal-silabo" data-pose="happy"></div>
+        <p>${T('Hoy aparecés como {n}. ¿Querés otro nombre?', { n: `<b data-no-t>${esc(p.nombre)}</b>` })}</p>
+        <input class="modal-input" id="modal-nombre" type="text" maxlength="16" placeholder="${esc(T('Tu nombre'))}" autocomplete="off" autocapitalize="words" spellcheck="false">`, [
+        { texto: 'Así está bien', clase: 'btn-secundario', accion: () => this.metrica('nombre_auto') },
+        { texto: 'Guardar', clase: 'btn-primario', accion: () => {
+          const v = ($('modal-nombre') ? $('modal-nombre').value : '').trim();
+          if (!v || v === p.nombre) return this.metrica('nombre_auto');
+          if (!Estado.renombrar(v)) { p.nombreAuto = true; this.toast('Ese nombre no sirve'); return setTimeout(() => this.pedirNombre(envio), 400); }
+          this.metrica('nombre_propio');
+          Estado.guardar(); this.pintarPerfil();
+          // se vuelve a mandar la partida: la base ya la tiene (no cambia) y de paso actualiza el nombre del ranking
+          if (envio && Ranking.activo()) Ranking.enviarDiario(Object.assign({}, envio, { nombre: p.nombre }));
+          this.toast(T('✏️ Ahora sos {n}', { n: esc(p.nombre) }));
+        } },
+      ]);
+    },
+    /** Un paso para el tablero (game/js/metricas.js): guía, partidas empezadas, nombre. */
+    metrica(paso) { if (window.WWMetricas) WWMetricas.marcar(WW.claveDia(), CONFIG.version, paso); },
 
     entrar(nombre) {
       const p = Estado.cargar(nombre) || Estado.crear(nombre);
@@ -994,15 +1038,6 @@
       // el bloqueo: se escucha en cada toque hasta que el contexto corre, y otra vez si se interrumpe
       const destrabar = () => { if (Audio.necesitaToque()) Audio.despertar(); };
       for (const ev of ['touchend', 'click', 'keydown']) document.addEventListener(ev, destrabar, { passive: true, capture: true });
-
-      $('form-nombre').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const n = $('input-nombre').value.trim();
-        if (!n || Object.keys(Estado.todos()).length) return;   // un solo mago por dispositivo
-        Audio.despertar(); Audio.click();
-        $('input-nombre').value = '';
-        this.entrar(n);
-      });
 
       $('btn-diario').addEventListener('click', () => { Audio.click(); this.jugarDiario(); });
       $('btn-arcade').addEventListener('click', () => { Audio.click(); this.verCampanas(); });
@@ -1361,6 +1396,7 @@
         if (LOCAL.guia) return this.empezarGuia(modo, opts);
         return this.tutorial(() => { p.tutorial = true; Estado.guardar(); this.nuevaPartida(modo, opts); });
       }
+      if (!opts.guia && !opts.reanudar && !opts.continuar) this.metrica('inicio');
       if (modo === 'practica' && !opts.tutorial) {
         if (this.practicasQuedan() <= 0) { this.mostrar('p-practica'); return this.avisoPracticas(); }
         this.practicasHoy().n += 1; Estado.guardar();
@@ -2879,7 +2915,11 @@
         if (velasUsadas) setTimeout(() => this.toast(`${WWIconos.html('vela')}<div><b>La vela salvó tu racha</b><br><small>Se ${velasUsadas > 1 ? `consumieron ${velasUsadas} velas` : 'consumió una vela'}. Racha: ${p.racha} días</small></div>`, 'logro'), 1200);
         this.mision('diario', 1);
         if (window.WWRecordatorio) { WWRecordatorio.jugo(this.hoy, p.racha); this.ofrecerRecordatorio(); }
-        if (Ranking.activo()) Ranking.enviarDiario({ clave: this.claveNube(), fecha: this.hoy, numero: pa.numero, nombre: p.nombre, puntos: pa.puntos, palabras: pa.encontradas.length, rango: rango.nombre });
+        if (Ranking.activo()) {
+          const envio = { clave: this.claveNube(), fecha: this.hoy, numero: pa.numero, nombre: p.nombre, puntos: pa.puntos, palabras: pa.encontradas.length, rango: rango.nombre };
+          Ranking.enviarDiario(envio);
+          if (p.nombreAuto) setTimeout(() => this.pedirNombre(envio), 1400);
+        }
       } else if (pa.modo === 'archivo') {
         xp = Math.round(pa.puntos * 0.75);
         monedas = Math.floor(pa.encontradas.length / 3);
@@ -3566,7 +3606,7 @@
         { texto: 'Cancelar', clase: 'btn-secundario' },
         { texto: 'Guardar', clase: 'btn-primario', accion: () => {
           const v = $('modal-nombre') ? $('modal-nombre').value : '';
-          if (Estado.renombrar(v)) { this.toast('✏️ Nombre cambiado'); this.verAjustes(); }
+          if (Estado.renombrar(v)) { Estado.perfil.nombreAuto = false; Estado.guardar(); this.toast('✏️ Nombre cambiado'); this.verAjustes(); }
           else this.toast('Ese nombre ya existe o no sirve');
         } },
       ]);
@@ -4071,6 +4111,7 @@
      */
     empezarGuia(modo, opts) {
       this._despuesGuia = { modo, opts };
+      this.metrica('guia_ini');
       this.nuevaPartida('practica', { guia: true, tutorial: true });
     },
     letrasGuia() { return LOCAL.guiaPrimera.toUpperCase().split('').join(' · '); },   // sin cortar el renglón
@@ -4130,6 +4171,7 @@
       const pa = this.partida, p = Estado.perfil, sig = this._despuesGuia || { modo: 'diario', opts: {} };
       this._despuesGuia = null;
       p.tutorial = true; Estado.guardar();
+      this.metrica(saltada ? 'guia_salto' : 'guia_fin');
       if (pa && !pa.terminada) { pa.terminada = true; clearInterval(pa.timer); this.limpiarEfectos(); }
       this.pintarGuia();
       const seguir = () => this.nuevaPartida(sig.modo, sig.opts || {});

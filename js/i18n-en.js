@@ -686,4 +686,9 @@ window.WWI18n && WWI18n.registrar('en', {   // si i18n.js no llegó, index.html 
   "Volvé a Word Wizard donde lo estabas jugando: lo que compraste ya te está esperando ahí.": "Go back to Word Wizard where you were playing: what you bought is waiting for you there.",
   "Botón de arrepentimiento": "Change of mind refund",
   "Ayuda con un pago": "Help with a payment",
+  "¡ESTÁS EN EL RANKING!": "YOU'RE IN THE RANKING!",
+  "Hoy aparecés como {n}. ¿Querés otro nombre?": "Today you show up as {n}. Want another name?",
+  "Así está bien": "Keep it",
+  "Ese nombre no sirve": "That name doesn't work",
+  "✏️ Ahora sos {n}": "✏️ Now you're {n}",
 });
