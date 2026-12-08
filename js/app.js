@@ -66,7 +66,7 @@
   const $ = (id) => document.getElementById(id);
 
   const CONFIG = {
-    version: '2.59.0',
+    version: '2.60.0',
     diario: { tiempo: 180 },
     arcade: { tiempo: 75, tiempoJefe: 110, vidas: 3 },
     monedasEstrella: 3,   // v2.55: cada estrella nueva de un piso (Torre y capítulos), dentro del tope diario de la Torre
@@ -3012,6 +3012,28 @@
         p.vistos = Object.assign({}, p.vistos, { consejoRacha: true }); Estado.guardar();
         setTimeout(() => { if (this.pantalla === 'p-resultado') this.toast(`${WWIconos.html('llama')} ${T('Volvé mañana: hay una palabra nueva para todos. Si venís todos los días, armás racha.')}`, null, () => {}); }, 2600);
       }
+      if (r.modo === 'diario' && !r.guardado) setTimeout(() => this.invitarPractica(), 4000);
+    },
+
+    /**
+     * Al terminar el desafío, Silabo invita a la Práctica al que nunca la jugó (08/12/2026: casi nadie la encontraba).
+     * Una vez por día y hasta 3 veces por mago; espera a que se cierre otro aviso (nombre, nivel). Un toque y se juega.
+     */
+    invitarPractica(intentos) {
+      const p = Estado.perfil;
+      if (!p || this.pantalla !== 'p-resultado' || (p.practica && p.practica.partidas > 0)) return;
+      const inv = (p.vistos && p.vistos.invitaPractica) || { n: 0, dia: '' };
+      if (inv.n >= 3 || inv.dia === this.hoy) return;
+      if (!$('modal').classList.contains('oculto')) {
+        if ((intentos || 0) < 30) setTimeout(() => this.invitarPractica((intentos || 0) + 1), 900);
+        return;
+      }
+      p.vistos = Object.assign({}, p.vistos, { invitaPractica: { n: inv.n + 1, dia: this.hoy } }); Estado.guardar();
+      this.modal(`<h3>${T('¿SEGUIMOS UN RATO?')}</h3><div class="modal-silabo" data-pose="happy"></div>
+        <p>${T('El desafío es uno por día, pero en la Práctica podés jugar todas las que quieras: sin reloj y con pistas gratis.')}</p>`, [
+        { texto: 'Ahora no', clase: 'btn-secundario' },
+        { texto: 'A practicar', clase: 'btn-primario', accion: () => this.nuevaPartida('practica', { largo: 7, reloj: false }) },
+      ]);
     },
 
     renderResPalabras(r) { $('res-palabras').innerHTML = this.htmlPalabras(r); },

@@ -691,4 +691,6 @@ window.WWI18n && WWI18n.registrar('en', {   // si i18n.js no llegó, index.html 
   "Así está bien": "Keep it",
   "Ese nombre no sirve": "That name doesn't work",
   "✏️ Ahora sos {n}": "✏️ Now you're {n}",
+  "¿SEGUIMOS UN RATO?": "PLAY A LITTLE MORE?",
+  "El desafío es uno por día, pero en la Práctica podés jugar todas las que quieras: sin reloj y con pistas gratis.": "The challenge is once a day, but in Practice you can play as much as you want: no clock and free hints.",
 });
