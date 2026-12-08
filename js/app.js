@@ -66,7 +66,7 @@
   const $ = (id) => document.getElementById(id);
 
   const CONFIG = {
-    version: '2.60.0',
+    version: '2.60.1',
     diario: { tiempo: 180 },
     arcade: { tiempo: 75, tiempoJefe: 110, vidas: 3 },
     monedasEstrella: 3,   // v2.55: cada estrella nueva de un piso (Torre y capítulos), dentro del tope diario de la Torre
@@ -2964,7 +2964,9 @@
       p.stats.partidas += 1;
       Estado.sumarXp(xp);
       const nivel = { antes: this.nivelSesion || p.nivel, despues: p.nivel, subio: p.nivel > (this.nivelSesion || p.nivel) };
-      const nuevos = Logros.evaluar(p, { tipo: 'fin', encontradas: pa.nEnc - [...pa.ojos].filter((w) => pa.nucleo.has(w)).length, total: pa.total, modo: 'arcade' });
+      // "Terminar la subida" desde la Torre llega con la subida guardada, que no es una partida entera (sin ojos ni núcleo)
+      const ojosN = pa.ojos instanceof Set && pa.nucleo ? [...pa.ojos].filter((w) => pa.nucleo.has(w)).length : 0;
+      const nuevos = Logros.evaluar(p, { tipo: 'fin', encontradas: (pa.nEnc || 0) - ojosN, total: pa.total || 0, modo: 'arcade' });
       if (nuevos.length) Estado.sumarMonedas(5 * nuevos.length);
       Estado.guardar();
       this.resultadoActual = { modo: 'arcade', base: pa.base, puntos: a.puntajeTotal, encontradas: pa.encontradas, nucleo: pa.nucleo, nEnc: pa.nEnc, extras: pa.extras, total: pa.total, totalPuntos: pa.totalPuntos, piso: a.piso, jefes: a.jefes, palabrasTotal: a.palabrasTotal, xp, monedas: a.monedas, nivel, nuevos, mejorPalabra: pa.mejorPalabra, combo: pa.mejorCombo, derivables: pa.derivables, esRecord };
@@ -4618,7 +4620,7 @@
       const base = arcade.usadas[arcade.usadas.length - 1] || '';
       const nucleo = base ? this.dic.nucleo(this.dic.derivables(base), base) : new Set();
       this.nivelSesion = Estado.perfil.nivel;
-      this.partida = { modo: 'arcade', opts: {}, base, nucleo, total: nucleo.size, totalPuntos: base ? this.dic.totalPosible(nucleo, base) : 0, familias: new Set(), encontradas: [], encontradasSet: new Set(), nEnc: 0, extras: 0, puntos: 0, terminada: true, jefe: false, nombreJefe: '', arcade, retomada };
+      this.partida = { modo: 'arcade', opts: {}, base, nucleo, total: nucleo.size, totalPuntos: base ? this.dic.totalPosible(nucleo, base) : 0, familias: new Set(), encontradas: [], encontradasSet: new Set(), ojos: new Set(), nEnc: 0, extras: 0, puntos: 0, terminada: true, jefe: false, nombreJefe: '', arcade, retomada };
       return this.partida;
     },
 
