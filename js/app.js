@@ -66,7 +66,7 @@
   const $ = (id) => document.getElementById(id);
 
   const CONFIG = {
-    version: '2.62.0',
+    version: '2.62.1',
     diario: { tiempo: 180 },
     arcade: { tiempo: 75, tiempoJefe: 110, vidas: 3 },
     monedasEstrella: 3,   // v2.55: cada estrella nueva de un piso (Torre y capítulos), dentro del tope diario de la Torre
@@ -475,9 +475,12 @@
      * navegador muestra el juego y qué dice de los colores, para saber quién lo oscurece (Chrome o Samsung Internet).
      */
     medirModoOscuro() {
-      // en la app de Play siempre (un navegador que oscurece por su cuenta le dice a la página que el celular está en claro)
-      const oscuro = !!window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches, enApp = /^android-app:/.test(document.referrer || '') || (/Android/.test(navigator.userAgent) && !!window.matchMedia && matchMedia('(display-mode: standalone)').matches);
-      if (!oscuro && !enApp) return;
+      // Apagado en la v2.62.1: con los anuncios, cada instalación nueva lo mandaba una vez (134 hasta el 09/12) y tapaba
+      // los errores de verdad en los avisos. Ya hay datos de sobra; para volver a medir, sacar este return.
+      return;
+      // eslint-disable-next-line no-unreachable
+      const oscuro = !!window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches;
+      if (!oscuro) return;
       const k = 'ww.diagNavegador';
       try { if (localStorage.getItem(k)) return; } catch (e) { return; }
       setTimeout(() => {
