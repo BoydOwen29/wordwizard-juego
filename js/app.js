@@ -66,7 +66,7 @@
   const $ = (id) => document.getElementById(id);
 
   const CONFIG = {
-    version: '2.61.0',
+    version: '2.62.0',
     diario: { tiempo: 180 },
     arcade: { tiempo: 75, tiempoJefe: 110, vidas: 3 },
     monedasEstrella: 3,   // v2.55: cada estrella nueva de un piso (Torre y capítulos), dentro del tope diario de la Torre
@@ -221,6 +221,20 @@
       // uso anónimo (game/js/metricas.js): una apertura por día, también si vuelve del segundo plano otro día
       const abrir = () => { const d = WW.claveDia(); if (d !== this._abierto && window.WWMetricas) { this._abierto = d; WWMetricas.marcar(d, CONFIG.version, null); } };
       abrir(); document.addEventListener('visibilitychange', () => { if (!document.hidden) abrir(); });
+      // eventos con hora (v2.62): cada vez que se abre (o vuelve después de 30 min afuera); si entró tocando el recordatorio;
+      // y la partida que queda en segundo plano sin terminar (una vez por partida)
+      let afuera = 0;
+      const aviso = /[?&]aviso=1/.test(location.search);
+      this.evento('abrio', aviso ? { dato: 'aviso' } : null);
+      if (aviso) { this.evento('aviso_toco'); try { history.replaceState(null, '', location.pathname); } catch (e) { /* nada */ } }
+      document.addEventListener('visibilitychange', () => {
+        const pa = this.partida;
+        if (document.hidden) {
+          afuera = Date.now();
+          if (pa && !pa.terminada && !pa.ocultoAvisado && this.pantalla === 'p-juego') { pa.ocultoAvisado = true; this.evento('oculto', this.datosPartida(pa)); }
+        } else if (afuera && Date.now() - afuera > 30 * 60 * 1000) this.evento('abrio');
+      });
+      if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.tipo === 'aviso') this.evento('aviso_toco'); });
       // cargar diccionario sin congelar la pantalla de título
       setTimeout(() => {
         try {
@@ -686,6 +700,13 @@
     },
     /** Un paso para el tablero (game/js/metricas.js): guía, partidas empezadas, nombre. */
     metrica(paso) { if (window.WWMetricas) WWMetricas.marcar(WW.claveDia(), CONFIG.version, paso); },
+    /** Un evento con hora para el tablero (game/js/metricas.js, tabla eventos). */
+    evento(tipo, extra) { if (window.WWMetricas && WWMetricas.evento) WWMetricas.evento(tipo, extra, CONFIG.version); },
+    /** Modo, segundos jugados y palabras encontradas de una partida, para los eventos. */
+    datosPartida(pa) {
+      const modo = pa.opts && pa.opts.guia ? 'guia' : pa.arcade && pa.arcade.cap ? 'capitulo' : pa.modo === 'arcade' ? 'torre' : pa.modo;
+      return { modo, seg: pa.inicio ? (Date.now() - pa.inicio) / 1000 : null, palabras: pa.encontradas ? pa.encontradas.length : 0 };
+    },
 
     entrar(nombre) {
       const p = Estado.cargar(nombre) || Estado.crear(nombre);
@@ -1124,7 +1145,7 @@
       $('btn-mezclar').addEventListener('click', () => this.mezclar());
       $('btn-enviar').addEventListener('click', () => this.enviar());
       $('btn-salir').addEventListener('click', () => this.pedirSalir());
-      $('btn-saltar-guia').addEventListener('click', () => { Audio.click(); this.terminarGuia(true); });
+      $('btn-saltar-guia').addEventListener('click', () => { Audio.click(); if (this.partida) this.evento('abandono', this.datosPartida(this.partida)); this.terminarGuia(true); });
       $('btn-terminar').addEventListener('click', () => this.pedirTerminar());
       document.querySelectorAll('.poder').forEach((b) => b.addEventListener('click', () => this.usarPoder(b.dataset.poder)));
       document.addEventListener('keydown', (e) => this.tecla(e));
@@ -1940,6 +1961,7 @@
       }
       if (pa.modo === 'arcade') pa.usados[k] = (pa.usados[k] || 0) + 1;
       Audio.poder();
+      this.evento('poder', Object.assign(this.datosPartida(pa), { dato: k }));
       if (k === 'pista') this.darPista();
       else if (k === 'tiempo') { if (pa.deadline) { pa.deadline += 20000; this.tic(); this.globo('+20 segundos', 'ok'); } }
       else if (k === 'ojo') this.ojoArcano();
@@ -1984,12 +2006,12 @@
         return this.irMenu();
       }
       if (pa.congelado) return;
-      if (pa.opts.guia) return this.terminarGuia(true);
+      if (pa.opts.guia) { this.evento('abandono', this.datosPartida(pa)); return this.terminarGuia(true); }
       if (pa.superado) return this.pisoSuperado('subir');
       const aviso = pa.modo === 'diario' ? 'El reloj sigue corriendo aunque salgas. Podés volver desde el menú si queda tiempo.' : pa.modo === 'archivo' ? 'Si salís, este desafío del archivo no se guarda.' : pa.arcade && pa.arcade.cap ? T('Los pisos que pasaste quedan, pero este cuenta como intento: perdés una vida (si es la última, te la guardo).') : pa.modo === 'arcade' ? 'Tu subida queda guardada, pero este piso cuenta como intento: perdés una vida (si es la última, te la guardo).' : 'La práctica no se guarda.';
       this.modal(`<h3>¿SALIR?</h3><p>${aviso}</p>`, [
         { texto: 'Seguir jugando', clase: 'btn-secundario' },
-        { texto: 'Salir', clase: 'btn-peligro', accion: () => { if (pa.modo === 'practica' || pa.modo === 'archivo') this.abandonarPractica(); else if (pa.modo === 'diario') this.salirDiario(); else this.dejarPiso(pa); } },
+        { texto: 'Salir', clase: 'btn-peligro', accion: () => { this.evento('abandono', this.datosPartida(pa)); if (pa.modo === 'practica' || pa.modo === 'archivo') this.abandonarPractica(); else if (pa.modo === 'diario') this.salirDiario(); else this.dejarPiso(pa); } },
       ]);
     },
 
@@ -2218,6 +2240,7 @@
 
     /** Cobro de Play; al volver, agradece y repinta. */
     async comprar(sku, nombre) {
+      if (/^pase/.test(sku)) this.evento('pase_toque', { dato: sku });
       const r = await WWCompras.comprar(sku, this.idNube());
       if (r === 'ok') {
         this.repintarPase();
@@ -2269,7 +2292,7 @@
       if (this.tienePase()) return this.gestionPase();
       if (!this.playBilling) {
         const intro = `${cabeza}<p>Con el <b>Pase de Mago</b> practicás sin límite, abrís todo el archivo y te llevás el traje de cada temporada. Y me ayudás a seguir creciendo.</p>${incluye}`;
-        if (!this.pagoWebDisponible()) return this.modal(`${intro}<p>Muy pronto, desde la app de Android (Google Play).</p>${gratis}`, [{ texto: '¡Genial!', clase: 'btn-primario' }]);
+        if (!this.pagoWebDisponible()) { this.evento('pase_visto', { dato: 'pronto' }); return this.modal(`${intro}<p>Muy pronto, desde la app de Android (Google Play).</p>${gratis}`, [{ texto: '¡Genial!', clase: 'btn-primario' }]); }
         // en la web (iPhone, compu): Mercado Pago, en pesos. El mensual se renueva solo (suscripción, desde el 17/11/2026,
         // con baja desde el juego); el anual es un pago único. Queda en la cuenta del mago.
         const P = CONFIG.preciosMP, fmt = (n) => '$ ' + n.toLocaleString('es-AR');
@@ -2279,12 +2302,14 @@
           <button class="pase-plan sel" data-plan="anio">${regalo >= 2 ? `<em class="pase-cinta">${T('{n} meses de regalo', { n: regalo })}</em>` : ''}<small>${T('1 año')}</small><b>${fmt(P.anio)}</b><span>${fmt(Math.round(P.anio / 12))} ${T('por mes')}</span></button>
         </div>`;
         if (!this.tieneCuenta()) {
+          this.evento('pase_visto', { dato: 'sin_cuenta' });
           return this.modal(`${intro}${planes}<p>${T('Para que el Pase quede guardado y lo tengas en todos tus dispositivos, primero guardá tu progreso (con Google o con tu mail).')}</p>${gratis}`, [
             { texto: 'Ahora no', clase: 'btn-secundario' },
             { texto: T('Guardar mi progreso'), clase: 'btn-primario', accion: () => this.entrarCuenta(this.claveNube()) },
           ]);
         }
         let plan = 'anio';
+        this.evento('pase_visto', { dato: 'mp' });
         const notas = {
           anio: T('Pagás una sola vez con Mercado Pago (tarjeta, débito o dinero en cuenta). No se renueva solo.'),
           auto: T('Se cobra solo cada mes con Mercado Pago. Lo das de baja cuando quieras desde acá, y el Pase sigue hasta fin de ese mes.'),
@@ -2300,6 +2325,7 @@
         }));
         return;
       }
+      this.evento('pase_visto', { dato: 'play' });
       WWCompras.precios(WWCompras.PASE).then((pr) => {
         const m = pr.pase_mensual, a = pr.pase_anual;
         // "meses de regalo": lo que se ahorra con el anual contra 12 mensuales, con los precios de Play de ese país
@@ -2408,6 +2434,7 @@
     precioTrajeMP(v) { return v.especial.apoyo ? CONFIG.preciosMP.apoyo : CONFIG.preciosMP.traje; },
     pesos(n) { return '$ ' + n.toLocaleString('es-AR'); },
     async pagarMP(plan) {
+      if (/^(auto|anio|mes)/.test(plan)) this.evento('pase_toque', { dato: 'mp_' + plan });
       this.toast(`<div><b>${esc(T('Abriendo Mercado Pago…'))}</b></div>`);
       const r = await WWCuenta.pagarMP(this.claveNube(), plan);
       if (r.url) { try { localStorage.setItem('ww.pagoMP', JSON.stringify({ plan, t: Date.now() })); } catch (e) { /* nada */ } location.href = r.url; return; }
@@ -4165,6 +4192,7 @@
         return this.pintarGuia();
       }
       const g = pa.guia;
+      g.marca = Date.now(); g.ayudado = false;   // encontró una: la cuenta para ayudar arranca de nuevo
       if (w === pa.base) { g.fase = 'fin'; this.pintarGuia(); setTimeout(() => { if (this.partida === pa) this.terminarGuia(false); }, 1800); return; }
       if (g.fase === 'guiada') { g.fase = 'libre'; this.globo(T('¡{w}! Tu primera palabra. Ahora buscá 2 más, vos solo', { w: w.toUpperCase() }), 'wow'); }
       else if (g.fase === 'libre' && ++g.libres >= 2) {
@@ -4181,8 +4209,8 @@
       if (!pa || !pa.opts.guia || !pa.guia || pa.terminada) return;
       const g = pa.guia, sel = pa.seleccion.map((i) => pa.fichas[i].l).join('');
       if (g.fase === 'entera' && !sel) fichas.forEach((f) => f.classList.add('guia'));
-      if (g.fase !== 'guiada') return;
-      const obj = LOCAL.guiaPrimera;
+      if (g.fase !== 'guiada' && g.fase !== 'enteraGuiada') return;
+      const obj = g.fase === 'guiada' ? LOCAL.guiaPrimera : pa.base;
       if (sel === obj) {
         $('btn-enviar').classList.add('guia');
         if (g.dicho !== 'enviar') { g.dicho = 'enviar'; this.globo(T('¡Eso! Ahora tocá Enviar')); }
@@ -4190,22 +4218,38 @@
         $('btn-borrar').classList.add('guia');
         if (g.dicho !== 'desvio') { g.dicho = 'desvio'; this.globo(T('Esa no va. Tocá Borrar y seguí las que brillan'), 'mal'); }
       } else {
-        if (g.dicho) { g.dicho = ''; this.globo(T('Tocá las letras {w}', { w: this.letrasGuia() })); }
+        if (g.dicho) { g.dicho = ''; this.globo(g.fase === 'guiada' ? T('Tocá las letras {w}', { w: this.letrasGuia() }) : T('Seguí las letras que brillan')); }
         const i = pa.fichas.findIndex((f) => f.l === obj[sel.length] && !f.usada);
         const el = i >= 0 && $('fichas').querySelector(`[data-idx="${i}"]`);
         if (el) el.classList.add('guia');
       }
     },
-    /** Si se traba: en la parte guiada repite qué tocar; después, la ayudita de siempre; con la entera, cómo empieza. */
+    /**
+     * Si se traba. En la parte guiada repite qué tocar (9 s quieto). Después la ayuda llega también al que sigue probando
+     * sin acertar (09/12/2026: una jugadora se frustró con PLATO porque, tocando letras, nunca estaba 9 s quieta): cada
+     * 15 s sin encontrar una palabra, o 9 s quieto. Buscando 2 sueltas, la ayudita de siempre; con la entera, primero
+     * cómo empieza, y a la tercera Silabo hace brillar sus letras una por una, como al principio.
+     */
     ayudaGuia(pa, quieto, m) {
       const g = pa.guia;
-      if (!g || g.fase === 'fin') return;
-      if (quieto < 9000) { g.ayudado = false; return; }
-      if (g.ayudado) return;
-      g.ayudado = true; m.animar('saludo', 900);
-      if (g.fase === 'guiada') this.globo(T('Tocá las letras que brillan: {w}', { w: this.letrasGuia() }));
-      else if (g.fase === 'libre') this.ayudaNovato(pa);
-      else { g.pistas = (g.pistas || 0) + 1; this.globo(T('La entera empieza con {w}', { w: pa.base.slice(0, Math.min(pa.base.length - 1, 1 + g.pistas)).toUpperCase() + '…' }), 'ok'); }
+      if (!g || g.fase === 'fin' || g.fase === 'enteraGuiada') return;
+      if (quieto < 9000) g.ayudado = false;
+      const trabado = Date.now() - (g.marca || pa.inicio || Date.now());
+      if (g.fase === 'guiada' ? (quieto < 9000 || g.ayudado) : !((quieto >= 9000 && !g.ayudado) || trabado >= 15000)) return;
+      g.ayudado = true; g.marca = Date.now(); m.animar('saludo', 900);
+      if (g.fase === 'guiada') { this.evento('guia_ayuda', { modo: 'guia', dato: 'guiada', seg: (Date.now() - pa.inicio) / 1000 }); return this.globo(T('Tocá las letras que brillan: {w}', { w: this.letrasGuia() })); }
+      if (g.fase === 'libre') { this.evento('guia_ayuda', { modo: 'guia', dato: 'libre', seg: (Date.now() - pa.inicio) / 1000 }); return this.ayudaNovato(pa); }
+      g.pistas = (g.pistas || 0) + 1;
+      if (g.pistas <= 2) {
+        this.evento('guia_ayuda', { modo: 'guia', dato: 'letra', seg: (Date.now() - pa.inicio) / 1000 });
+        return this.globo(T('La entera empieza con {w}', { w: pa.base.slice(0, Math.min(pa.base.length - 1, g.pistas)).toUpperCase() + '…' }), 'ok');
+      }
+      // a la tercera, la entera guiada: brillan sus letras en orden (pintarGuia)
+      this.evento('guia_ayuda', { modo: 'guia', dato: 'entera', seg: (Date.now() - pa.inicio) / 1000 });
+      g.fase = 'enteraGuiada'; g.dicho = '';
+      this.limpiarSeleccion();
+      this.globo(T('Te la muestro: tocá las letras que brillan'), 'ok');
+      this.pintarGuia();
     },
     /** Fin de la partida guiada (saltada: tocó "Saltar" o la ✕): queda hecha y sigue con lo que había tocado el jugador. */
     terminarGuia(saltada) {

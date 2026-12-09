@@ -691,6 +691,9 @@ window.WWI18n && WWI18n.registrar('pt', {   // si i18n.js no llegó, index.html 
   "Así está bien": "Está bom assim",
   "Ese nombre no sirve": "Esse nome não serve",
   "✏️ Ahora sos {n}": "✏️ Agora você é {n}",
+  // v2.62: la guía ayuda aunque sigas tocando letras
+  "Te la muestro: tocá las letras que brillan": "Vou te mostrar: toque as letras que brilham",
+  "Seguí las letras que brillan": "Siga as letras que brilham",
   // v2.61: recordatorio al terminar cualquier partida
   "Mañana hay un desafío nuevo, la misma palabra para todos.": "Amanhã tem um desafio novo, a mesma palavra para todos.",
   "Si a la tarde todavía no lo jugaste, te mando un solo aviso. Lo apagás cuando quieras en Ajustes.": "Se à tarde você ainda não tiver jogado, eu mando um só aviso. Dá para desligar quando quiser em Ajustes.",

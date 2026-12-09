@@ -80,5 +80,22 @@
     } catch (e) { return false; }
   }
 
-  window.WWMetricas = { marcar, plataforma, esRobot };
+  /**
+   * Un evento suelto con su hora (v2.62; tabla eventos, supabase/migrations/20261209180000_eventos.sql): abrio, abandono,
+   * oculto, poder, guia_ayuda, aviso_toco, pase_visto, pase_toque. extra: { modo, seg, palabras, dato }. Sin esperar respuesta.
+   */
+  function evento(tipo, extra, version) {
+    const R = window.WWRanking;
+    if (!R || !R.activo() || esRobot()) return;
+    const id = dispositivo(); if (!id) return;
+    const x = extra || {};
+    const num = (v) => (Number.isFinite(v) ? Math.round(v) : null);
+    fetch(`${R.CONFIG.url}/rest/v1/rpc/evento_marcar`, {
+      method: 'POST', keepalive: true,
+      headers: { apikey: R.CONFIG.key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_dispositivo: id, p_tipo: tipo, p_modo: x.modo || null, p_seg: num(x.seg), p_palabras: num(x.palabras), p_dato: x.dato == null ? null : String(x.dato), p_version: version || null }),
+    }).catch(() => { /* sin internet: no importa */ });
+  }
+
+  window.WWMetricas = { marcar, evento, plataforma, esRobot };
 })();
