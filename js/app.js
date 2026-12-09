@@ -66,7 +66,7 @@
   const $ = (id) => document.getElementById(id);
 
   const CONFIG = {
-    version: '2.60.1',
+    version: '2.61.0',
     diario: { tiempo: 180 },
     arcade: { tiempo: 75, tiempoJefe: 110, vidas: 3 },
     monedasEstrella: 3,   // v2.55: cada estrella nueva de un piso (Torre y capítulos), dentro del tope diario de la Torre
@@ -2516,6 +2516,7 @@
       if (hora === null) { await R.apagar(); this.toast('Recordatorio apagado.'); return; }
       const r = await R.prender(hora);
       if (r === 'ok') this.toast(`Listo: si un día no jugaste el desafío, te aviso a las ${hora} h.`);
+      if (r === 'ok' || r === 'denegado') this.metrica(r === 'ok' ? 'rec_si' : 'rec_denegado');
       else {
         if (sel) sel.value = R.estado().on ? String(R.estado().hora) : '';
         if (r === 'instalar') this.toast('En iPhone, los avisos llegan con el juego instalado en la pantalla de inicio.');
@@ -2523,19 +2524,34 @@
         else this.toast('No se pudo prender el recordatorio. Probá de nuevo más tarde.');
       }
     },
-    /** Después del primer desafío del día, una sola vez: ¿te aviso mañana? */
-    ofrecerRecordatorio() {
-      const R = window.WWRecordatorio;
-      if (!R || !R.disponible() || R.pideInstalar() || R.estado().on || R.estado().preguntado) return;
-      if (window.Notification && Notification.permission === 'denied') return;
-      setTimeout(() => {
-        if (this.pantalla !== 'p-resultado' || !$('modal').classList.contains('oculto')) return;   // si hay otro aviso, otro día
-        R.marcarPreguntado();
-        this.modal(`<h3>¿TE AVISO MAÑANA?</h3><div class="modal-silabo" data-pose="happy"></div><p>Si un día todavía no jugaste el desafío, te mando <b>un solo aviso</b> a la tarde para que no se corte tu racha. Lo cambiás o lo apagás en Ajustes.</p>`, [
-          { texto: 'No, gracias', clase: 'btn-secundario' },
-          { texto: 'Sí, a las 19 h', clase: 'btn-primario', accion: () => this.cambiarRecordatorio(R.HORA_DEF) },
-        ]);
-      }, 2600);
+    /**
+     * ¿Te aviso mañana? Al terminar una partida de cualquier modo (v2.61, 09/12/2026: antes solo después del desafío, y si
+     * había otro cartel abierto se perdía para siempre; casi nadie lo prendía). Hasta 2 veces, en días distintos; nunca al
+     * que lo apagó en Ajustes ni al que el celular ya le negó el permiso. Espera a que se cierre otro aviso (nombre,
+     * nivel); mientras tanto la invitación a la Práctica espera a este. El tablero cuenta rec_visto, rec_si, rec_no.
+     */
+    ofrecerRecordatorio(intentos) {
+      const R = window.WWRecordatorio, p = Estado.perfil;
+      const fin = () => { this._recPendiente = false; };
+      if (!p || !R || !R.disponible() || R.pideInstalar() || R.estado().on) return fin();
+      if (window.Notification && Notification.permission === 'denied') return fin();
+      const o = R.ofertas();
+      if (o.apagado || o.n >= 2 || o.dia === this.hoy || this.pantalla !== 'p-resultado') return fin();
+      if (!$('modal').classList.contains('oculto')) {
+        this._recPendiente = true;
+        if ((intentos || 0) < 30) setTimeout(() => this.ofrecerRecordatorio((intentos || 0) + 1), 900); else fin();
+        return;
+      }
+      fin();
+      R.marcarOferta(this.hoy);
+      this.metrica('rec_visto');
+      const racha = p.racha > 0 ? ` ${T('Tu racha va en')} <b>${p.racha} ${p.racha === 1 ? T('día') : T('días')}</b>.` : '';
+      this.modal(`<h3>${T('¿TE AVISO MAÑANA?')}</h3><div class="modal-silabo" data-pose="happy"></div>
+        <p>${T('Mañana hay un desafío nuevo, la misma palabra para todos.')}${racha}</p>
+        <p>${T('Si a la tarde todavía no lo jugaste, te mando un solo aviso. Lo apagás cuando quieras en Ajustes.')}</p>`, [
+        { texto: 'Ahora no', clase: 'btn-secundario', accion: () => this.metrica('rec_no') },
+        { texto: 'Sí, a las 19 h', clase: 'btn-primario', accion: () => this.cambiarRecordatorio(R.HORA_DEF) },
+      ]);
     },
 
     /** Prácticas jugadas hoy (las gratis son CONFIG.practicasGratis; con el Pase no hay límite). */
@@ -2914,7 +2930,7 @@
         const velasUsadas = Estado.registrarRacha(this.hoy);
         if (velasUsadas) setTimeout(() => this.toast(`${WWIconos.html('vela')}<div><b>La vela salvó tu racha</b><br><small>Se ${velasUsadas > 1 ? `consumieron ${velasUsadas} velas` : 'consumió una vela'}. Racha: ${p.racha} días</small></div>`, 'logro'), 1200);
         this.mision('diario', 1);
-        if (window.WWRecordatorio) { WWRecordatorio.jugo(this.hoy, p.racha); this.ofrecerRecordatorio(); }
+        if (window.WWRecordatorio) WWRecordatorio.jugo(this.hoy, p.racha);
         if (Ranking.activo()) {
           const envio = { clave: this.claveNube(), fecha: this.hoy, numero: pa.numero, nombre: p.nombre, puntos: pa.puntos, palabras: pa.encontradas.length, rango: rango.nombre };
           Ranking.enviarDiario(envio);
@@ -3014,6 +3030,7 @@
         p.vistos = Object.assign({}, p.vistos, { consejoRacha: true }); Estado.guardar();
         setTimeout(() => { if (this.pantalla === 'p-resultado') this.toast(`${WWIconos.html('llama')} ${T('Volvé mañana: hay una palabra nueva para todos. Si venís todos los días, armás racha.')}`, null, () => {}); }, 2600);
       }
+      if (!r.guardado) { this._recPendiente = true; setTimeout(() => this.ofrecerRecordatorio(), 3200); }
       if (r.modo === 'diario' && !r.guardado) setTimeout(() => this.invitarPractica(), 4000);
     },
 
@@ -3026,7 +3043,7 @@
       if (!p || this.pantalla !== 'p-resultado' || (p.practica && p.practica.partidas > 0)) return;
       const inv = (p.vistos && p.vistos.invitaPractica) || { n: 0, dia: '' };
       if (inv.n >= 3 || inv.dia === this.hoy) return;
-      if (!$('modal').classList.contains('oculto')) {
+      if (!$('modal').classList.contains('oculto') || this._recPendiente) {   // primero el recordatorio, si está esperando
         if ((intentos || 0) < 30) setTimeout(() => this.invitarPractica((intentos || 0) + 1), 900);
         return;
       }

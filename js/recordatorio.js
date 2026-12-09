@@ -1,6 +1,6 @@
 /**
  * Word Wizard — recordatorio diario (notificación push), opcional y apagado de entrada.
- * Se prende en Ajustes (o cuando el juego lo ofrece una vez, después del primer desafío). Un aviso por día a la hora
+ * Se prende en Ajustes o cuando el juego lo ofrece (hasta dos veces, en días distintos, al terminar una partida; v2.61). Un aviso por día a la hora
  * elegida, solo si ese día todavía no jugaste el desafío. El servidor (supabase/functions/recordatorio) solo "toca"
  * el celular; el texto lo arma sw.js con lo que este módulo deja en la caché 'ww-recordatorio'.
  * Anda en Android (Chrome y la app de Play) y en iPhone solo con el juego instalado en la pantalla de inicio.
@@ -72,7 +72,7 @@
   }
 
   async function apagar() {
-    const r = leer(); r.on = false; r.preguntado = true; escribir(r);
+    const r = leer(); r.on = false; r.preguntado = true; r.apagado = true; escribir(r);   // lo apagó él: no se vuelve a ofrecer
     try { const sub = await suscripcion(false); if (sub) { await rpc('push_borrar', { p_endpoint: sub.endpoint }); await sub.unsubscribe(); } } catch (e) { /* nada */ }
   }
 
@@ -85,6 +85,9 @@
 
   const estado = () => { const r = leer(); return { on: !!r.on && disponible() && (!('Notification' in window) || Notification.permission === 'granted'), hora: Number.isInteger(r.hora) ? r.hora : HORA_DEF, preguntado: !!r.preguntado }; };
   function marcarPreguntado() { const r = leer(); r.preguntado = true; escribir(r); }
+  /** Cuántas veces se ofreció y el último día (v2.61). Antes se ofrecía una sola vez: "preguntado" cuenta como una. */
+  function ofertas() { const r = leer(); return { n: (r.ofertas && r.ofertas.n) || (r.preguntado ? 1 : 0), dia: (r.ofertas && r.ofertas.dia) || '', apagado: !!r.apagado }; }
+  function marcarOferta(dia) { const r = leer(); const o = ofertas(); r.ofertas = { n: o.n + 1, dia }; r.preguntado = true; escribir(r); }
 
-  window.WWRecordatorio = { disponible, pideInstalar, prender, apagar, jugo, estado, marcarPreguntado, HORA_DEF };
+  window.WWRecordatorio = { disponible, pideInstalar, prender, apagar, jugo, estado, marcarPreguntado, ofertas, marcarOferta, HORA_DEF };
 })();

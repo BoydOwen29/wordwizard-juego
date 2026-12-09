@@ -691,6 +691,10 @@ window.WWI18n && WWI18n.registrar('en', {   // si i18n.js no llegó, index.html 
   "Así está bien": "Keep it",
   "Ese nombre no sirve": "That name doesn't work",
   "✏️ Ahora sos {n}": "✏️ Now you're {n}",
+  // v2.61: recordatorio al terminar cualquier partida
+  "Mañana hay un desafío nuevo, la misma palabra para todos.": "Tomorrow there's a new challenge, the same word for everyone.",
+  "Si a la tarde todavía no lo jugaste, te mando un solo aviso. Lo apagás cuando quieras en Ajustes.": "If you haven't played it by the evening, I'll send you a single reminder. Turn it off anytime in Settings.",
+  "Tu racha va en": "Your streak is at", "día": "day", "días": "days",
   "¿SEGUIMOS UN RATO?": "PLAY A LITTLE MORE?",
   "El desafío es uno por día, pero en la Práctica podés jugar todas las que quieras: sin reloj y con pistas gratis.": "The challenge is once a day, but in Practice you can play as much as you want: no clock and free hints.",
 });
