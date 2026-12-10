@@ -66,12 +66,13 @@
   const $ = (id) => document.getElementById(id);
 
   const CONFIG = {
-    version: '2.62.1',
+    version: '2.63.0',
     diario: { tiempo: 180 },
     arcade: { tiempo: 75, tiempoJefe: 110, vidas: 3 },
     monedasEstrella: 3,   // v2.55: cada estrella nueva de un piso (Torre y capítulos), dentro del tope diario de la Torre
     practica: { tiempo: 180 },
     precios: { pista: 10, tiempo: 15, ojo: 25, escudo: 12, vela: 60 },
+    fichaPlay: 'https://play.google.com/store/apps/details?id=com.capralabsgames.wordwizard',   // pedir reseña (pedirResena)
     // cuántas veces se puede usar cada poder en un mismo piso de la Torre: ayudan a destrabar, no reemplazan jugar
     limites: { pista: 2, tiempo: 1, ojo: 1, escudo: 1 },
     // archivo de desafíos: los últimos días gratis; el resto, con el Pase de Mago (docs/HOJA-DE-RUTA.md)
@@ -224,6 +225,15 @@
       // eventos con hora (v2.62): cada vez que se abre (o vuelve después de 30 min afuera); si entró tocando el recordatorio;
       // y la partida que queda en segundo plano sin terminar (una vez por partida)
       let afuera = 0;
+      // v2.63: llegó con el link de un amigo (?amigo=código): se guarda y se usa apenas se pueda (usarAmigoPendiente)
+      try {
+        const q = new URLSearchParams(location.search), am = q.get('amigo');
+        if (am != null) {
+          if (window.WWAmigos) WWAmigos.guardarPendiente(am);
+          q.delete('amigo'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+        }
+      } catch (e) { /* nada */ }
+      setTimeout(() => { this.arrancarAmigos(); }, 3500);
       const aviso = /[?&]aviso=1/.test(location.search);
       this.evento('abrio', aviso ? { dato: 'aviso' } : null);
       if (aviso) { this.evento('aviso_toco'); try { history.replaceState(null, '', location.pathname); } catch (e) { /* nada */ } }
@@ -239,6 +249,8 @@
       setTimeout(() => {
         try {
           this.dic = new WW.Diccionario(window.WW_DICT || '', { idioma: window.WWI18n.idiomaDatos, comunes: window.WW_COMUNES, sinPlural: window.WW_SINPLURAL, lemas: window.WW_LEMAS });
+          // nombres y apodos (Lola, Fede, Raúl): se muestran con mayúscula y tilde en la lista de palabras
+          this.nombresVer = new Map(IDIOMA_DATOS === 'es' ? (window.WW_NOMBRES || '').split('\n').filter(Boolean).map((n) => [WW.normalizar(n), n]) : []);
           this.pool = window.WW_DESAFIOS || [];
         } catch (e) { this.dic = new WW.Diccionario(''); this.pool = []; }
         if (!this.dic.tamano || !this.pool.length) {
@@ -552,7 +564,9 @@
 
     /** Para recomendarlo en persona: QR grande y el link para compartir. */
     invitar() {
-      const url = 'https://wordwizard.capralabsgames.com/';
+      // v2.63: con código de amigo, el que escanea te manda una solicitud (el QR se muestra a cualquiera: no suma de una)
+      const cod = window.WWAmigos && WWAmigos.activo() && WWAmigos.codigosGuardados(this.claveNube());
+      const url = cod ? WWAmigos.link(cod.solicitud) : 'https://wordwizard.capralabsgames.com/';
       const pintarQR = () => {
         const q = window.qrcode(0, 'M'); q.addData(url); q.make();
         const n = q.getModuleCount(); let d = '';
@@ -856,6 +870,7 @@
       this.repararMisionDiario();
       this.pintarPerfil();
       this.mostrar('p-menu');
+      this.arrancarAmigos();
       // las novedades van solas: ese día no se ofrece el Pase ni la cuenta encima
       if (!this.novedades() && !this.avisoCapitulo()) { this.momentosPase(); this.momentoCuenta(); }
     },
@@ -889,7 +904,31 @@
       return true;
     },
 
-    novedades() { return this.novedades244() || this.novedades255(); },
+    novedades() { return this.novedades244() || this.novedades255() || this.novedades263(); },
+    /**
+     * v2.63 (10/12/2026): para el que ya jugaba antes de esta versión, una vez: amigos (link, código y ranking propio),
+     * nombres y apodos como palabras extra y la Práctica que arranca con ¡A JUGAR!. El último paso lleva a sumar amigos.
+     */
+    novedades263() {
+      const p = Estado.perfil;
+      if (!p || (p.vistos && p.vistos.nov263)) return false;
+      const jugo = (p.stats && p.stats.partidas > 0) || (p.arcade && p.arcade.partidas > 0);
+      if (!jugo || String(p.creado) > '2026-12-11T00:00:00') return false;
+      const marcar = () => { p.vistos = Object.assign({}, p.vistos, { nov263: true }); Estado.guardar(); };
+      const pasos = [
+        { t: T('¡NUEVO: AMIGOS!'), h: `<div class="modal-silabo" data-pose="happy"></div><p>${T('Sumá a tus amigos con <b>tu link</b> o <b>tu código</b> y mirá cómo les va en el <b>ranking de Amigos</b>.')}</p><p>${T('Está en <b>Mi mago → Amigos</b>. Solo te suma alguien que tenga tu link o tu código.')}</p>` },
+        { t: T('Y ADEMÁS'), h: `<div class="modal-silabo" data-pose="cast"></div><p>${T('Valen <b>nombres y apodos</b> como palabras extra: <b>Lola, Fede, Juancito</b>.')}</p><p>${T('En la Práctica elegís el largo y arrancás con <b>¡A JUGAR!</b>.')}</p>` },
+      ];
+      const paso = (i) => {
+        const s = pasos[i], ultimo = i === pasos.length - 1;
+        this.modal(`<h3>${s.t}</h3>${s.h}<p class="modal-nota">${i + 1} / ${pasos.length}</p>`, ultimo ? [
+          { texto: T('¡A jugar!'), clase: 'btn-secundario', accion: marcar },
+          { texto: T('Sumar amigos'), clase: 'btn-primario', accion: () => { marcar(); setTimeout(() => this.panelAmigos('novedad'), 120); } },
+        ] : [{ texto: T('Siguiente'), clase: 'btn-primario', accion: () => setTimeout(() => paso(i + 1), 120) }]);
+      };
+      setTimeout(() => { if (this.pantalla === 'p-menu' && $('modal').classList.contains('oculto')) paso(0); }, 450);
+      return true;
+    },
     /** v2.55 (11/11/2026): para el que ya subió la Torre o jugó un capítulo, una vez: estrellas y vidas que pesan. */
     novedades255() {
       const p = Estado.perfil;
@@ -1030,6 +1069,7 @@
       $('btn-pase-inicio').classList.toggle('oculto', pase || !vende);
       const nuevo = this.trajeNuevo();
       for (const id of ['hud-tienda-punto', 'tienda-punto']) $(id).classList.toggle('oculto', !nuevo);
+      this.pintarAmigosPunto();   // v2.63: solicitudes de amistad esperando
       $('menu-nombre').textContent = p.nombre;
       $('menu-titulo').textContent = WW.tituloNivel(p.nivel);
       this.pintarXp('menu-xp-fill', 'menu-xp-txt', p.xp);
@@ -1044,6 +1084,8 @@
       $('btn-diario-titulo').textContent = jugado ? 'Desafío de hoy ✓' : enCurso ? 'Seguir el desafío' : 'Jugar el desafío';
       $('btn-diario').classList.toggle('hecho', !!jugado);
       $('btn-diario-sub').textContent = jugado ? `#${n} · ${jugado.rango} · ${jugado.puntos} pts` : enCurso ? `#${n} · en curso, ¡volvé rápido!` : `Desafío #${n} · 3 minutos`;
+      $('btn-diario-sub').dataset.amigos = '';
+      if (!jugado && !enCurso) this.amigosJugaronHoy(n);
       $('btn-diario-estado').textContent = enCurso ? 'EN CURSO' : '';
       this.renderMisiones();
     },
@@ -1089,20 +1131,31 @@
       });
       $('btn-practica').addEventListener('click', () => { Audio.click(); this.mostrar('p-practica'); });
       // el reloj de Práctica se recuerda (de entrada, 3 minutos)
+      // v2.63: el largo se marca y recién "¡A jugar!" arranca (antes tocar el largo arrancaba sin dejar cambiar el reloj)
+      const resumenPractica = () => { $('practica-resumen').textContent = `${this.largoPractica} letras · ${$('practica-reloj').checked ? '3 minutos' : 'sin fin'}`; };
+      const ponerLargo = (n) => {
+        this.largoPractica = [7, 8, 9].includes(n) ? n : 7;
+        document.querySelectorAll('#p-practica [data-largo]').forEach((b) => { const sel = Number(b.dataset.largo) === this.largoPractica; b.classList.toggle('sel', sel); b.setAttribute('aria-pressed', sel); });
+        resumenPractica();
+      };
       const ponerReloj = (on) => {
         $('practica-reloj').checked = on;
         document.querySelectorAll('.modo-op').forEach((b) => { const sel = (b.dataset.reloj === '1') === on; b.classList.toggle('sel', sel); b.setAttribute('aria-checked', sel); });
+        if (this.largoPractica) resumenPractica();
       };
+      try { ponerLargo(Number(localStorage.getItem('ww.practica.largo')) || 7); } catch (e) { ponerLargo(7); }
       try { ponerReloj(localStorage.getItem('ww.practica.reloj') !== '0'); } catch (e) { /* sin almacenamiento */ }
       document.querySelectorAll('.modo-op').forEach((b) => b.addEventListener('click', () => {
         Audio.click(); const on = b.dataset.reloj === '1'; ponerReloj(on);
         try { localStorage.setItem('ww.practica.reloj', on ? '1' : '0'); } catch (e) { /* sin almacenamiento */ }
       }));
-      $('btn-rankings').addEventListener('click', () => { Audio.click(); this.verRankings(this.rankTab || 'hoy'); });
+      $('btn-rankings').addEventListener('click', () => { Audio.click(); this.verRankings(this.rankTab); });
       $('btn-stats').addEventListener('click', () => { Audio.click(); this.verEstadisticas(); });
       $('btn-logros').addEventListener('click', () => { Audio.click(); this.verLogros(); });
       document.querySelectorAll('#mago-pestanas [data-mp]').forEach((b) => b.addEventListener('click', () => { Audio.click(); this.pintarMagoPanel(b.dataset.mp); }));
       $('btn-ayuda').addEventListener('click', () => { Audio.click(); this.tutorial(); });
+      // Mi mago → Amigos: con amigos, el ranking entre ustedes; sin amigos, invitar
+      $('btn-amigos').addEventListener('click', () => { Audio.click(); this.panelAmigos('mago'); });
       $('btn-ajustes').addEventListener('click', () => { Audio.click(); this.verAjustes(); });
       $('btn-instalar').addEventListener('click', () => this.instalar());
       for (const id of ['btn-musica-menu', 'btn-musica-juego']) $(id).addEventListener('click', () => this.alternarMusica());
@@ -1125,9 +1178,13 @@
       $('btn-pase-inicio').addEventListener('click', () => { Audio.click(); this.avisoPase(); });
 
       document.querySelectorAll('#p-practica [data-largo]').forEach((b) => b.addEventListener('click', () => {
-        Audio.click();
-        this.nuevaPartida('practica', { largo: Number(b.dataset.largo), reloj: $('practica-reloj').checked });
+        Audio.click(); ponerLargo(Number(b.dataset.largo));
+        try { localStorage.setItem('ww.practica.largo', String(this.largoPractica)); } catch (e) { /* sin almacenamiento */ }
       }));
+      $('practica-jugar').addEventListener('click', () => {
+        Audio.click();
+        this.nuevaPartida('practica', { largo: this.largoPractica || 7, reloj: $('practica-reloj').checked });
+      });
 
       // juego
       $('fichas').addEventListener('click', (e) => {
@@ -1169,6 +1226,7 @@
 
       // rankings
       document.querySelectorAll('#tabs-ranking .tab').forEach((t) => t.addEventListener('click', () => { Audio.click(); this.verRankings(t.dataset.tab); }));
+      document.querySelectorAll('#rk-alcance button').forEach((b) => b.addEventListener('click', () => { Audio.click(); this.verRankings(this.rankTab === 'local' ? 'hoy' : this.rankTab, b.dataset.a); }));
 
       // ajustes
       // el selector aparece cuando hay más de un idioma listo
@@ -1592,7 +1650,7 @@
         const w = pa.encontradas[i];
         const c = document.createElement('span');
         c.className = 'chip-palabra' + (w === pa.base ? ' completa' : !pa.nucleo.has(w) ? ' extra' : w.length >= 6 ? ' larga' : '') + (pa.ojos.has(w) ? ' ojo' : '') + (w === this._ultimaNueva ? ' nueva' : '');
-        c.textContent = w;
+        c.textContent = this.ver(w);
         cont.appendChild(c);
       }
       $('enc-n').textContent = pa.encontradas.length;
@@ -2032,7 +2090,7 @@
       const pa = this.partida;
       if (!pa || pa.terminada) return;
       if (pa.superado) return this.pisoSuperado('subir');
-      if (pa.modo === 'practica') return this.terminar('manual');
+      // v2.63: la práctica también pregunta (antes terminaba de una y un toque sin querer cortaba la partida)
       this.modal(`<h3>¿TERMINAR AHORA?</h3><p>Se cierra con ${pa.puntos} puntos y ${pa.encontradas.length} palabras.</p>`, [
         { texto: 'Seguir', clase: 'btn-secundario' },
         { texto: 'Terminar', clase: 'btn-primario', accion: () => this.terminar('manual') },
@@ -2198,9 +2256,11 @@
           const f = new Date(e.expira), dia = `${String(f.getDate()).padStart(2, '0')}/${String(f.getMonth() + 1).padStart(2, '0')}`;
           this.toast(this.playBilling ? `Tu Pase sigue hasta el ${dia}. Si querés retomarlo, está en Google Play.` : T('Tu Pase sigue hasta el {f}. Si querés retomarlo, lo sacás de nuevo desde acá.', { f: dia }));
         }
+        this.avisoVencePase(e, ps);
         return;
       }
-      if (ps.visto && this.playBilling) {
+      // el que terminó: en la app de Play y también en la web (Mercado Pago, v2.6x: antes se iba sin aviso)
+      if (ps.visto && (this.playBilling || this.pagoWebDisponible())) {
         ps.visto = false; ps.cancelAviso = null; Estado.guardar();
         this.repintarPase();
         this.modal(`<h3>TU PASE TERMINÓ</h3><div class="modal-silabo"></div><p>Gracias por estos meses: <b>tus trajes y tu progreso siguen siendo tuyos.</b></p><p>Vuelven las ${CONFIG.practicasGratis} prácticas por día.</p>`, [
@@ -2208,6 +2268,25 @@
           { texto: 'Volver al Pase', clase: 'btn-primario', accion: () => this.avisoPase() },
         ]);
       }
+    },
+
+    /**
+     * Pase de Mercado Pago que NO se renueva solo (pago único de 30 días o el anual): un aviso, una sola vez, cuando le
+     * quedan 2 días o menos. El mensual automático y el de Play se renuevan solos y no lo ven (10/12/2026).
+     */
+    avisoVencePase(e, ps) {
+      if (this.playBilling || !e || !e.expira || e.cancelada || ps.venceAviso === e.expira) return;
+      const hasta = new Date(e.expira), faltan = (hasta - Date.now()) / 864e5;
+      if (isNaN(hasta) || faltan > 2 || faltan <= 0) return;
+      if (!this.tieneCuenta() || !window.WWCuenta || !WWCuenta.accionMP) return;
+      WWCuenta.accionMP(this.claveNube(), 'estado').then((r) => {
+        if (!r || r.error || r.auto || ps.venceAviso === e.expira) return;
+        ps.venceAviso = e.expira; Estado.guardar();
+        const dia = `${String(hasta.getDate()).padStart(2, '0')}/${String(hasta.getMonth() + 1).padStart(2, '0')}`;
+        this.modal(`<h3>${esc(T('TU PASE VENCE PRONTO'))}</h3><div class="modal-silabo" data-pose="happy" data-paleta="${CONFIG.trajeTemporada}"></div><p>${esc(T('Tu Pase va hasta el {f} y no se renueva solo.', { f: dia }))}</p><p>${esc(T('Cuando venza, lo sacás de nuevo desde Mi mago. Tus trajes y tu progreso siguen siendo tuyos.'))}</p>`, [
+          { texto: T('Entendido'), clase: 'btn-primario' },
+        ]);
+      }).catch(() => {});
     },
 
     /** F · Bienvenida: fiesta, Silabo con el traje de temporada y lo que se destrabó, cada cosa con su botón. */
@@ -3050,6 +3129,9 @@
       $('btn-otra').disabled = r.modo === 'diario';
       this.renderResPalabras(r);
       $('res-palabras').classList.add('oculto');
+      this.resultadoAmigos(r);
+      // los códigos de amigo, listos antes de tocar Compartir (el link del resultado lleva el de solicitud)
+      if ((r.modo === 'diario' || esArcade) && window.WWAmigos && WWAmigos.activo()) WWAmigos.codigos(this.claveNube(), p.nombre);
       this.mostrar('p-resultado');
       this.ofrecerInstalar();
       if (r.modo === 'diario' || r.motivo === 'completo') Audio.rango();
@@ -3061,7 +3143,36 @@
         setTimeout(() => { if (this.pantalla === 'p-resultado') this.toast(`${WWIconos.html('llama')} ${T('Volvé mañana: hay una palabra nueva para todos. Si venís todos los días, armás racha.')}`, null, () => {}); }, 2600);
       }
       if (!r.guardado) { this._recPendiente = true; setTimeout(() => this.ofrecerRecordatorio(), 3200); }
-      if (r.modo === 'diario' && !r.guardado) setTimeout(() => this.invitarPractica(), 4000);
+      if (r.modo === 'diario' && !r.guardado) setTimeout(() => this.pedirResena() || this.invitarPractica(), 4000);
+    },
+
+    /**
+     * Pedir la reseña en Play (lab/pedir-resena.html, opción A): solo en la app de Play, al terminar el desafío desde el
+     * segundo día de juego (Estado.resenaToca). Pregunta neutra y sin premio (regla de Google Play). La app no puede
+     * saber si puntuó: el tablero cuenta resena_visto y resena_toco (dato = puntuar | tarde). Devuelve true si se va a
+     * mostrar (ese día no se invita a la Práctica). Espera a que se cierre otro aviso (nombre, nivel, recordatorio).
+     */
+    pedirResena(intentos) {
+      const p = Estado.perfil;
+      const enPlay = window.WWMetricas && WWMetricas.plataforma() === 'android-app';
+      if (!p || !enPlay || this.pantalla !== 'p-resultado' || !Estado.resenaToca(this.hoy)) return false;
+      if (!$('modal').classList.contains('oculto') || this._recPendiente) {
+        if ((intentos || 0) < 30) setTimeout(() => this.pedirResena((intentos || 0) + 1), 900);
+        return true;
+      }
+      Estado.resenaMarcar(this.hoy, false);
+      this.evento('resena_visto');
+      this.modal(`<h3>${T('¿QUÉ TE PARECE?')}</h3><div class="modal-silabo" data-pose="happy"></div>
+        <p>${T('Si tenés un minuto, contá en Play qué te parece Word Wizard. Cada reseña ayuda a que otros encuentren el bosque.')}</p>`, [
+        { texto: T('Puntuar en Play'), clase: 'btn-primario', accion: () => {
+          Estado.resenaMarcar(this.hoy, true);
+          this.evento('resena_toco', { dato: 'puntuar' });
+          location.href = CONFIG.fichaPlay;
+        } },
+        { texto: T('Más tarde'), clase: 'btn-resena-tarde', atras: true, accion: () => this.evento('resena_toco', { dato: 'tarde' }) },
+      ]);
+      $('modal-caja').classList.add('modal-resena');
+      return true;
     },
 
     /**
@@ -3085,6 +3196,8 @@
       ]);
     },
 
+    /** Cómo se muestra una palabra en las listas: los nombres y apodos con mayúscula (lola → Lola, raul → Raúl). */
+    ver(w) { return (this.nombresVer && this.nombresVer.get(w)) || w; },
     renderResPalabras(r) { $('res-palabras').innerHTML = this.htmlPalabras(r); },
     /** Todas las palabras de una base por largo: las encontradas, las que faltaron (apagadas) y las extra. */
     htmlPalabras(r) {
@@ -3098,9 +3211,9 @@
       for (const L of Object.keys(porLargo).map(Number).sort((a, b) => b - a)) {
         const ws = porLargo[L].sort();
         html += `<h4>${L} LETRAS · ${ws.filter((w) => enc.has(w)).length}/${ws.length}</h4><div class="lista-chips">` +
-          ws.map((w) => `<span class="chip-palabra ${enc.has(w) ? (w === r.base ? 'completa' : '') : 'falta'}">${w}</span>`).join('') + '</div>';
+          ws.map((w) => `<span class="chip-palabra ${enc.has(w) ? (w === r.base ? 'completa' : '') : 'falta'}">${esc(this.ver(w))}</span>`).join('') + '</div>';
       }
-      if (extras.length) html += `<h4>${T('PALABRAS EXTRA')} · ${extras.length}</h4><div class="lista-chips">` + extras.map((w) => `<span class="chip-palabra extra">${w}</span>`).join('') + '</div>';
+      if (extras.length) html += `<h4>${T('PALABRAS EXTRA')} · ${extras.length}</h4><div class="lista-chips">` + extras.map((w) => `<span class="chip-palabra extra">${esc(this.ver(w))}</span>`).join('') + '</div>';
       return html;
     },
 
@@ -3133,7 +3246,11 @@
     compartir() {
       const r = this.resultadoActual;
       if (!r) return;
-      const url = /^https?:/.test(location.protocol) ? '\n' + location.origin + location.pathname : '';
+      // v2.63: el link del resultado lleva el código de SOLICITUD: el resultado se postea en grupos y en redes, así que
+      // el que lo abre te pide ser amigo y vos aceptás (el que suma de una es el de Amigos, que pasás a propósito)
+      const cod = window.WWAmigos && WWAmigos.activo() && WWAmigos.codigosGuardados(this.claveNube());
+      const url = cod ? '\n' + WWAmigos.link(cod.solicitud) : /^https?:/.test(location.protocol) ? '\n' + location.origin + location.pathname : '';
+      const contar = () => { if (cod) this.evento('amigo_invito', { dato: 'resultado' }); };
       let texto;
       if (r.modo === 'arcade') {
         const Lc = LOCAL || {};
@@ -3149,13 +3266,13 @@
       if (img) {
         const archivo = new File([img], 'word-wizard.png', { type: 'image/png' });
         if (navigator.canShare && navigator.canShare({ files: [archivo] }) && !window.WW_ARTIFACT) {
-          navigator.share({ files: [archivo], text: texto }).catch((e) => { if (e && e.name !== 'AbortError') this.verTarjeta(img, texto); });
+          navigator.share({ files: [archivo], text: texto }).then(contar).catch((e) => { if (e && e.name !== 'AbortError') this.verTarjeta(img, texto); });
           return;
         }
         return this.verTarjeta(img, texto);
       }
-      if (navigator.share && !window.WW_ARTIFACT) navigator.share({ text: texto }).catch(() => this.copiar(texto));
-      else this.copiar(texto);
+      if (navigator.share && !window.WW_ARTIFACT) navigator.share({ text: texto }).then(contar).catch(() => this.copiar(texto));
+      else { this.copiar(texto); contar(); }
     },
 
     /** Datos de la tarjeta para compartir (sin las palabras: no hay spoilers del desafío). */
@@ -3195,6 +3312,316 @@
       else mostrar();
     },
 
+    // ============================================================ amigos (v2.63, docs/AMIGOS.md)
+    // Modelo mixto (Owen, 09/12): el link o el código que pasás desde Amigos suma de una; lo que va en el resultado
+    // compartido y en el QR de Recomendalo manda una solicitud. Quitar o rechazar bloquea en silencio.
+
+    /**
+     * Al abrir y al volver al menú, todo en cadena para que los avisos no se pisen: 1) el código que llegó por link,
+     * 2) la lista y las solicitudes frescas si hay cuenta (también en un celular nuevo o después de vincular la cuenta),
+     * 3) los avisos de amigos y solicitudes nuevas. Como mucho cada 2 minutos por cuenta, salvo con un código pendiente.
+     */
+    async arrancarAmigos() {
+      if (!window.WWAmigos || !WWAmigos.activo() || !Estado.perfil || this._arrancandoAmigos) return;
+      if (this.partida && !this.partida.terminada) return;   // se prueba de nuevo al volver al menú
+      const clave = this.claveNube(), pend = WWAmigos.pendiente(), ult = this._amigosRevisado;
+      if (!pend && ult && ult.clave === clave && ult.id === Ranking.miId(clave) && Date.now() - ult.t < 2 * 60000) return;
+      this._arrancandoAmigos = true;
+      try {
+        if (pend) await this.usarAmigoPendiente(pend);
+        if (!Ranking.miId(clave)) return;   // sin cuenta todavía: tampoco tiene amigos
+        // "antes" son los ya anunciados (aparte de la lista guardada, que también refrescan Rankings y el resultado)
+        const antes = WWAmigos.avisados(clave), solAntes = WWAmigos.solicitudesGuardadas(clave);
+        WWAmigos.codigos(clave, Estado.perfil.nombre);   // de paso, por si cambió el link en otro dispositivo
+        const [ahora, sol] = await Promise.all([WWAmigos.lista(clave, { fresca: true }), WWAmigos.solicitudes(clave, { fresca: true })]);
+        if (!Estado.perfil || this.claveNube() !== clave) return;   // cambió de mago en el medio
+        if (ahora) WWAmigos.marcarAvisados(clave, ahora.map((x) => x.amigo));
+        if (ahora !== null && sol !== null) this._amigosRevisado = { clave, id: Ranking.miId(clave), t: Date.now() };
+        this._amigosHoy = null;
+        this.pintarAmigosPunto();
+        if (this.pantalla === 'p-menu') this.pintarPerfil();
+        // amigos nuevos: solo si ya se había anunciado algo (en un celular nuevo, los de siempre no son "nuevos")
+        const nuevos = ahora && antes ? ahora.filter((x) => !antes.includes(x.amigo)) : [];
+        // solicitudes: las nuevas; en un celular nuevo, las que estén esperando
+        const nuevas = sol ? sol.filter((x) => !(solAntes || []).some((y) => y.de === x.de)) : [];
+        if (nuevos.length) {
+          this.toast(`<div>${WWIconos.html('amigos')} <b>${esc(T(nuevos.length === 1 ? '{n} se sumó a tus amigos' : '{n} se sumaron a tus amigos', { n: this.unirNombres(nuevos.map((x) => x.nombre)) }))}</b><br><small>${esc(T('Se comparan en Rankings → Amigos.'))}</small></div>`);
+        }
+        if (nuevas.length) {
+          const quien = this.unirNombres(nuevas.map((x) => x.nombre));
+          setTimeout(() => this.toast(`<div>${WWIconos.html('amigos')} <b>${esc(T(nuevas.length === 1 ? '{n} quiere ser tu amigo' : '{n} quieren ser tus amigos', { n: quien }))}</b><br><small>${esc(T('Tocá para ver la solicitud.'))}</small></div>`, null, () => this.panelAmigos('aviso')), nuevos.length ? 900 : 0);
+        }
+      } finally { this._arrancandoAmigos = false; }
+    },
+
+    /** "Juli", "Juli y Sofi", "Juli, Sofi (+3)" */
+    unirNombres(n) {
+      if (n.length <= 1) return n[0] || '';
+      if (n.length === 2) return T('{a} y {b}', { a: n[0], b: n[1] });
+      return `${n[0]}, ${n[1]} (+${n.length - 2})`;
+    },
+
+    /** El código que llegó con ?amigo=: se usa cuando hay mago, señal y no hay una partida en curso. */
+    async usarAmigoPendiente(cod) {
+      const r = await WWAmigos.sumar(this.claveNube(), Estado.perfil.nombre, cod);
+      if (r.estado === 'red' || r.estado === 'espera') return;   // se reintenta la próxima vez
+      WWAmigos.olvidarPendiente();
+      // volver a abrir el link de alguien que ya es amigo (o el propio) no avisa nada
+      if (r.estado === 'ya' || r.estado === 'ya_pedida' || r.estado === 'propio') return;
+      this.avisarSuma(r, 'link');
+    },
+
+    /** Lo que pasó al usar un código (link o tipeado), dicho en una línea. Devuelve el texto (para mostrarlo en el panel). */
+    avisarSuma(r, origen) {
+      const n = r.nombre || 'Mago';
+      if (r.estado === 'ok') {
+        this.evento('amigo_sumo', { dato: origen });
+        this._amigosHoy = null;
+        if (this.pantalla === 'p-menu') this.pintarPerfil();   // "1 amigo ya jugó" en el desafío
+      }
+      if (r.estado === 'pedida') this.evento('amigo_pidio', { dato: origen });
+      const textos = {
+        ok: [T('Ahora sos amigo de {n}', { n }), T('Se comparan en Rankings → Amigos.')],
+        pedida: [T('Le mandaste una solicitud a {n}', { n }), T('Cuando la acepte, se comparan en Rankings → Amigos.')],
+        ya: [T('Ya sos amigo de {n}', { n }), ''],
+        ya_pedida: [T('Ya le mandaste una solicitud a {n}', { n }), T('Falta que la acepte.')],
+        lleno: [T('No se pudo sumar a {n}', { n }), T('Uno de los dos ya tiene 200 amigos.')],
+        propio: [T('Ese es tu propio código'), T('Pasáselo a tus amigos para que te sumen.')],
+        invalido: [T(origen === 'link' ? 'Ese link de amigo ya no anda' : 'No encontramos ese código'), T(origen === 'link' ? 'Pedile a tu amigo su código nuevo.' : 'Fijate que esté bien escrito.')],
+        espera: [T('Muchos intentos seguidos'), T('Probá de nuevo en un rato.')],
+        red: [T('Sin conexión'), T('Los amigos necesitan internet.')],
+      }[r.estado] || [T('No se pudo. Probá de nuevo en un rato.'), ''];
+      if (origen === 'link') this.toast(`<div>${WWIconos.html('amigos')} <b>${esc(textos[0])}</b>${textos[1] ? `<br><small>${esc(textos[1])}</small>` : ''}</div>`);
+      return textos;
+    },
+
+    /** El puntito rojo en Mi mago y en Amigos cuando hay solicitudes esperando. */
+    pintarAmigosPunto() {
+      const n = window.WWAmigos && WWAmigos.activo() && Estado.perfil ? (WWAmigos.solicitudesGuardadas(this.claveNube()) || []).length : 0;
+      for (const id of ['hud-amigos-punto', 'amigos-punto']) { const e = $(id); if (e) e.classList.toggle('oculto', !n); }
+      return n;
+    },
+
+    /** Compartir un link de amigo; el evento se cuenta solo si de verdad se compartió (o se copió). */
+    compartirLinkAmigo(url, texto, dato) {
+      const contar = () => this.evento('amigo_invito', { dato });
+      if (navigator.share && !window.WW_ARTIFACT) navigator.share({ title: 'Word Wizard', text: texto, url }).then(contar).catch(() => {});
+      else { this.copiar(texto + '\n' + url); contar(); }
+    },
+
+    /** Para los que ya llamaban a "Invitar amigos" (ranking, resultado): ahora es el panel de Amigos. */
+    invitarAmigos(origen) { this.panelAmigos(origen); },
+
+    /**
+     * Amigos (Mi mago → Amigos, Rankings, el resultado y los avisos): tu código y tu link, agregar con código,
+     * las solicitudes que te mandaron, tus amigos (con Quitar) y "Cambiar mi link". Opción A de lab/amigos.html.
+     */
+    panelAmigos(origen) {
+      if (!window.WWAmigos || !WWAmigos.activo()) return this.toast(T('Los amigos necesitan internet.'));
+      const clave = this.claveNube(), nombre = Estado.perfil.nombre;
+      const cod = WWAmigos.codigosGuardados(clave);
+      this.modal(`<h3>${esc(T('AMIGOS'))}</h3>
+        <div class="am-codigo"><small>${esc(T('Tu código'))}</small><b id="am-cod" data-no-t>${cod ? esc(WWAmigos.formato(cod.directo)) : '····-····'}</b></div>
+        <p class="am-ayuda">${esc(T('Pasale tu código o tu link a quien quieras: con eso se suman de una y se comparan en el ranking.'))}</p>
+        <div class="am-botones"><button class="btn btn-primario" id="am-compartir" ${cod ? '' : 'disabled'}>${WWIconos.html('compartir')} ${esc(T('Compartir link'))}</button><button class="btn btn-secundario" id="am-agregar">${esc(T('Agregar con código'))}</button></div>
+        <div id="am-tipear" class="am-tipear oculto"><input id="am-input" class="modal-input" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7MP-3XQA" aria-label="${esc(T('Código de tu amigo'))}"><button class="btn btn-primario" id="am-sumar">${esc(T('Sumar'))}</button><p class="am-msj" id="am-msj" aria-live="polite" data-no-t></p></div>
+        <div id="am-solicitudes" data-no-t></div>
+        <div id="am-lista" data-no-t><div class="rank-vacio">${esc(T('Cargando…'))}</div></div>
+        <button class="pase-link am-rotar" id="am-rotar">${esc(T('Cambiar mi link'))}</button>`,
+      [{ texto: 'Listo', clase: 'btn-primario' }], { cerrar: true });
+      $('modal-caja').classList.add('am-panel');
+      const pintarCodigo = (c) => { const e = $('am-cod'); if (!e || !c) return; e.textContent = WWAmigos.formato(c.directo); $('am-compartir').disabled = false; };
+      // siempre se pide (si lo guardado tiene más de 10 minutos): un "Cambiar mi link" hecho en otro dispositivo llega acá
+      WWAmigos.codigos(clave, nombre).then((c) => { if (c) pintarCodigo(c); else if (!cod) { const e = $('am-cod'); if (e) e.textContent = T('Sin conexión'); } });
+      $('am-compartir').addEventListener('click', () => {
+        Audio.click();
+        const c = WWAmigos.codigosGuardados(clave); if (!c) return;
+        this.compartirLinkAmigo(WWAmigos.link(c.directo), T('Sumate a mis amigos en Word Wizard y comparemos el desafío de cada día. Mi código: {c}', { c: WWAmigos.formato(c.directo) }), origen || 'mago');
+      });
+      $('am-agregar').addEventListener('click', () => { Audio.click(); $('am-tipear').classList.toggle('oculto'); if (!$('am-tipear').classList.contains('oculto')) $('am-input').focus(); });
+      // se escribe como se lee: K7MP-3XQA (el guion se pone solo; un link pegado también sirve)
+      $('am-input').addEventListener('input', (e) => {
+        const v = e.target.value;
+        if (/amigo=/i.test(v)) return;
+        const s = v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+        e.target.value = s.length > 4 ? s.slice(0, 4) + '-' + s.slice(4) : s;
+      });
+      const sumarTipeado = async () => {
+        const b = $('am-sumar'), msj = $('am-msj'), v = $('am-input').value;
+        if (!WWAmigos.normalizar(v)) { msj.textContent = T('El código tiene 8 letras y números, como K7MP-3XQA.'); return; }
+        b.disabled = true; msj.textContent = T('Buscando…');
+        const r = await WWAmigos.sumar(clave, nombre, v);
+        if (!$('am-msj')) return;
+        b.disabled = false;
+        const [t1, t2] = this.avisarSuma(r, 'codigo');
+        msj.textContent = t1 + (t2 ? '. ' + t2 : '');
+        msj.classList.toggle('bien', r.estado === 'ok' || r.estado === 'pedida');
+        if (r.estado === 'ok' || r.estado === 'pedida') { $('am-input').value = ''; this.pintarListaAmigos(); }
+      };
+      $('am-sumar').addEventListener('click', () => { Audio.click(); sumarTipeado(); });
+      $('am-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') sumarTipeado(); });
+      // cambiar mi link: dos toques (el primero explica qué pasa)
+      $('am-rotar').addEventListener('click', async () => {
+        const b = $('am-rotar');
+        Audio.click();
+        if (!b.classList.contains('seguro')) { b.classList.add('seguro'); b.textContent = T('¿Seguro? Los links y el código que ya pasaste dejan de andar. Tocá de nuevo para cambiarlo.'); return; }
+        b.disabled = true;
+        const c = await WWAmigos.rotar(clave);
+        if (!$('am-rotar')) return;
+        b.disabled = false; b.classList.remove('seguro');
+        if (!c) { b.textContent = T('No se pudo. Probá de nuevo en un rato.'); return; }
+        this.evento('amigo_rotar');
+        pintarCodigo(c);
+        b.textContent = T('Listo: tu link y tu código son nuevos');
+      });
+      this.pintarListaAmigos({ fresca: true });
+    },
+
+    /** Dentro del panel: las solicitudes (Aceptar / Rechazar) y la lista de amigos (Quitar, en dos toques). */
+    pintarListaAmigos(opc) {
+      const clave = this.claveNube();
+      const pedido = this._amigosPanel = (this._amigosPanel || 0) + 1;
+      const vigente = () => pedido === this._amigosPanel && $('am-lista');
+      const fresca = !!(opc && opc.fresca);
+      Promise.all([WWAmigos.lista(clave, { fresca }), WWAmigos.solicitudes(clave, { fresca })]).then(([lista, sol]) => {
+        if (!vigente()) return;
+        this.pintarAmigosPunto();
+        const cajaS = $('am-solicitudes'), cajaL = $('am-lista');
+        if (lista === null) { cajaL.innerHTML = `<div class="rank-vacio">${esc(T('Sin conexión. Los amigos necesitan internet.'))}</div>`; cajaS.innerHTML = ''; return; }
+        cajaS.innerHTML = sol && sol.length ? `<h4 class="am-titulo">${esc(T('Quieren ser tus amigos'))}</h4><div class="mis-amigos">${sol.map((s) => `<div class="mis-amigos-fila am-sol"><span>${esc(s.nombre)}</span><button class="btn-quitar am-no" data-id="${esc(s.de)}">${esc(T('Rechazar'))}</button><button class="btn-aceptar am-si" data-id="${esc(s.de)}">${esc(T('Aceptar'))}</button></div>`).join('')}</div>` : '';
+        cajaL.innerHTML = `<h4 class="am-titulo">${esc(lista.length ? T('Tus amigos ({n})', { n: lista.length }) : T('Tus amigos'))}</h4>`
+          + (lista.length ? `<div class="mis-amigos">${lista.map((a) => `<div class="mis-amigos-fila"><span>${esc(a.nombre)}</span><button class="btn-quitar am-quitar" data-id="${esc(a.amigo)}">${esc(T('Quitar'))}</button></div>`).join('')}</div><p class="am-nota">${esc(T('Si quitás a alguien, ya no puede volver a sumarte. Solo vos podés sumarlo de nuevo, con su código.'))}</p>`
+            : `<p class="am-nota">${esc(T('Todavía no tenés amigos acá. Cuando alguien use tu código, aparece en esta lista.'))}</p>`);
+        cajaS.querySelectorAll('.am-si, .am-no').forEach((b) => b.addEventListener('click', async () => {
+          Audio.click();
+          const si = b.classList.contains('am-si');
+          b.closest('.mis-amigos-fila').querySelectorAll('button').forEach((x) => { x.disabled = true; });
+          const r = await WWAmigos.responder(clave, b.dataset.id, si);
+          if (r.estado === 'red') { this.toast(T('No se pudo. Probá de nuevo en un rato.')); }
+          else if (r.estado === 'lleno') this.toast(T('Uno de los dos ya tiene 200 amigos.'));
+          else if (r.estado === 'ok' || r.estado === 'rechazada') { this.evento(si ? 'amigo_acepto' : 'amigo_rechazo'); this._amigosHoy = null; }
+          this.pintarListaAmigos();
+        }));
+        cajaL.querySelectorAll('.am-quitar').forEach((b) => b.addEventListener('click', async () => {
+          Audio.click();
+          if (!b.classList.contains('seguro')) { b.classList.add('seguro'); b.textContent = T('¿Seguro?'); return; }
+          b.disabled = true;
+          const ok = await WWAmigos.quitar(clave, b.dataset.id);
+          if (!ok) { b.disabled = false; this.toast(T('No se pudo. Probá de nuevo en un rato.')); return; }
+          this.evento('amigo_quito');
+          this._amigosHoy = null;
+          this.pintarListaAmigos();
+          if (this.rkAlcance === 'amigos' && $('p-rankings').classList.contains('activa')) this.verAmigosRank(this.rankTab);
+        }));
+      });
+    },
+
+    /** Rankings → Amigos: hoy, semana y Torre, solo con tus amigos y vos. */
+    verAmigosRank(sub) {
+      sub = sub || 'hoy';
+      // cada pedido lleva su número: uno viejo que llega tarde (por ejemplo, antes de Quitar) no pinta encima
+      const pedido = this._rkPedido = (this._rkPedido || 0) + 1;
+      const vigente = () => pedido === this._rkPedido && this.rkAlcance === 'amigos' && this.rankTab === sub;
+      const cont = $('ranking-contenido');
+      $('ranking-nota').textContent = '';
+      if (!$('p-rankings').classList.contains('activa')) this.mostrar('p-rankings');
+      if (!window.WWAmigos || !WWAmigos.activo()) { cont.innerHTML = `<div class="rank-vacio">${esc(T('Los amigos necesitan internet.'))}</div>`; return; }
+      const clave = this.claveNube();
+      cont.innerHTML = `<div id="rk-amigos-lista"><div class="rank-vacio">${esc(T('Cargando…'))}</div></div>`
+        + `<div class="rk-amigos-pie"><button class="btn btn-primario" id="rk-invitar">${WWIconos.html('amigos')} <span>${esc(T('Invitar amigos'))}</span><span class="punto-nuevo oculto" id="rk-amigos-punto"></span></button></div>`;
+      $('rk-invitar').addEventListener('click', () => { Audio.click(); this.panelAmigos('ranking'); });
+      const lunes = this.lunesDe(this.hoy);
+      WWAmigos.lista(clave).then((lista) => {
+        if (!vigente()) return;
+        const caja = $('rk-amigos-lista');
+        if (lista === null) { caja.innerHTML = `<div class="rank-vacio">${esc(T('Sin conexión. El ranking necesita internet.'))}</div>`; return; }
+        const nSol = (WWAmigos.solicitudesGuardadas(clave) || []).length;
+        $('rk-amigos-punto').classList.toggle('oculto', !nSol);
+        if (!lista.length) {
+          caja.innerHTML = `<div class="rk-amigos-vacio"><div class="amigos-ilus">${WWIconos.html('amigos')}</div><b>${esc(T('Todavía no tenés amigos acá'))}</b><p>${esc(T('Pasales tu código: los que se suman se ven acá, en el desafío de cada día y en la Torre.'))}</p></div>`;
+          return;
+        }
+        $('rk-invitar').querySelector('span').textContent = T('Amigos ({n})', { n: lista.length });
+        WWAmigos.ranking(clave, sub, { fecha: this.hoy, lunes }).then((rows) => {
+          if (!vigente()) return;
+          if (rows === null) { caja.innerHTML = `<div class="rank-vacio">${esc(T('Sin conexión. El ranking necesita internet.'))}</div>`; return; }
+          const mio = Ranking.miId(clave);
+          // solo los que siguen siendo amigos (la lista es la última palabra) y yo
+          const filas = rows.filter((r) => r.usuario === mio || lista.some((a) => a.amigo === r.usuario)).map((r) => sub === 'torre'
+            ? { id: r.usuario, nombre: r.nombre, valor: r.mejor_puntaje, sub: `piso ${r.mejor_piso} · ${r.jefes} ${r.jefes === 1 ? 'jefe' : 'jefes'}`, yo: r.usuario === mio }
+            : sub === 'semana' ? { id: r.usuario, nombre: r.nombre, valor: r.puntos, sub: `${r.dias} ${r.dias === 1 ? 'día' : 'días'}`, yo: r.usuario === mio }
+              : { id: r.usuario, nombre: r.nombre, valor: r.puntos, sub: `${r.rango} · ${r.palabras} palabras`, yo: r.usuario === mio });
+          // hoy: mi partida puede no haber llegado todavía a la base (cola): va la del celular
+          const hoyMio = sub === 'hoy' && Estado.perfil.diarios[K(this.hoy)];
+          if (hoyMio && !filas.some((f) => f.yo)) filas.push({ id: mio, nombre: Estado.perfil.nombre, valor: hoyMio.puntos, sub: `${hoyMio.rango} · ${hoyMio.encontradas.length} palabras`, yo: true });
+          filas.sort((a, b) => b.valor - a.valor || (a.yo ? -1 : b.yo ? 1 : 0));
+          const faltan = lista.filter((a) => !filas.some((f) => f.id === a.amigo));
+          const sello = this.tienePase() ? '<i class="sello-pase"></i>' : '';
+          let html = filas.map((f, i) => `<div class="rank-fila${f.yo ? ' yo' : ''}"><span class="rank-pos">${['🥇', '🥈', '🥉'][i] || (i + 1)}</span><div class="rank-nombre">${esc(f.nombre)}${f.yo ? sello : ''}<small>${esc(f.sub)}</small></div><div class="rank-valor">${f.valor}<small>PTS</small></div></div>`).join('');
+          if (faltan.length) html += `<div class="rk-faltan"><small>${esc(T(sub === 'torre' ? 'Todavía no subieron la Torre' : sub === 'semana' ? 'Todavía no jugaron esta semana' : 'Todavía no jugaron hoy'))}</small>${faltan.map((a) => `<span>${esc(a.nombre)}</span>`).join('')}</div>`;
+          if (!filas.length && !faltan.length) html = `<div class="rank-vacio">${esc(T('Nadie jugó todavía.'))}</div>`;
+          caja.innerHTML = html;
+        });
+      });
+    },
+
+    /** El lunes de la semana de esa fecha, con la fecha local (toISOString daba el día anterior en UTC+13). */
+    lunesDe(fecha) { const d = new Date(fecha + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return WW.claveDia(d); },
+
+    /** Resultado del desafío: cómo quedaste entre tus amigos, o la invitación si todavía no tenés. */
+    resultadoAmigos(r) {
+      const caja = $('res-amigos');
+      caja.classList.add('oculto'); caja.innerHTML = '';
+      if (r.modo !== 'diario' || !window.WWAmigos || !WWAmigos.activo()) return;
+      const clave = this.claveNube();
+      WWAmigos.lista(clave).then((lista) => {
+        if (this.resultadoActual !== r || lista === null) return;
+        if (!lista.length) {
+          caja.innerHTML = `${WWIconos.html('amigos')}<div><b>${esc(T('Compará tu puntaje con amigos'))}</b><small>${esc(T('Pasales tu código y se ven en el ranking de cada día'))}</small></div><button class="btn btn-secundario" id="res-invitar">${esc(T('Invitar'))}</button>`;
+          caja.classList.remove('oculto');
+          $('res-invitar').addEventListener('click', () => { Audio.click(); this.panelAmigos('resultado_caja'); });
+          return;
+        }
+        WWAmigos.ranking(clave, 'hoy', { fecha: this.hoy }).then((rows) => {
+          if (this.resultadoActual !== r || !rows) return;
+          const mio = Ranking.miId(clave);
+          const otros = rows.filter((x) => x.usuario !== mio && lista.some((a) => a.amigo === x.usuario)).map((x) => ({ nombre: x.nombre, puntos: x.puntos }));
+          // en un empate vas primero (ganás el lugar, no la diferencia)
+          const todos = otros.concat([{ yo: true, puntos: r.puntos }]).sort((a, b) => b.puntos - a.puntos || (a.yo ? -1 : b.yo ? 1 : 0));
+          const pos = todos.findIndex((x) => x.yo);
+          let titulo, detalle;
+          if (!otros.length) { titulo = T('Sos el primero de tus amigos en jugar hoy'); detalle = (lista.length === 1 ? T('Tu amigo todavía no jugó') : T('Tus {n} amigos todavía no jugaron', { n: lista.length })); }
+          else {
+            titulo = T('Entre tus amigos: {p}.º de {t}', { p: pos + 1, t: todos.length });
+            const otro = pos === 0 ? todos[1] : todos[pos - 1];
+            detalle = otro.puntos === r.puntos ? T('Empataste con {n}', { n: otro.nombre })
+              : pos === 0 ? T('Le ganaste a {n} por {d}', { n: otro.nombre, d: r.puntos - otro.puntos })
+                : T('Te faltaron {d} para pasar a {n}', { n: otro.nombre, d: otro.puntos - r.puntos + 1 });
+          }
+          caja.innerHTML = `${WWIconos.html('amigos')}<div><b>${esc(titulo)}</b><small>${esc(detalle)}</small></div><button class="btn btn-secundario" id="res-ver-amigos">${esc(T('Ver'))}</button>`;
+          caja.classList.remove('oculto');
+          $('res-ver-amigos').addEventListener('click', () => { Audio.click(); this.verRankings('hoy', 'amigos'); });
+        });
+      });
+    },
+
+    /** Inicio: "3 amigos ya jugaron hoy", si todavía no jugaste (se pide como mucho cada 3 minutos por cuenta). */
+    amigosJugaronHoy(n) {
+      if (!window.WWAmigos || !WWAmigos.activo()) return;
+      const clave = this.claveNube(), lista = WWAmigos.listaGuardada(clave), id = Ranking.miId(clave);
+      if (!lista || !lista.length) return;
+      const poner = (k) => { if (k > 0 && $('btn-diario-sub').dataset.amigos === '1') $('btn-diario-sub').textContent = T(k === 1 ? 'Desafío #{n} · 1 amigo ya jugó' : 'Desafío #{n} · {k} amigos ya jugaron', { n, k }); };
+      $('btn-diario-sub').dataset.amigos = '1';
+      const c = this._amigosHoy;
+      if (c && c.id === id && c.fecha === this.hoy && Date.now() - c.t < 3 * 60000) return poner(c.k);
+      WWAmigos.ranking(clave, 'hoy', { fecha: this.hoy }).then((rows) => {
+        if (!rows || this.claveNube() !== clave) return;
+        const k = rows.filter((x) => x.usuario !== id && lista.some((a) => a.amigo === x.usuario)).length;
+        this._amigosHoy = { id, fecha: this.hoy, t: Date.now(), k };
+        poner(k);
+      });
+    },
+
     // ============================================================ rankings / estadísticas / logros / ajustes
     /**
      * Rankings (variante B de lab/rankings.html, elegida por Owen el 12/10/2026): un solo ranking, mundial, con
@@ -3202,12 +3629,27 @@
      * queda solo ni perdido en el puesto 300. "Este celular" aparece solo si en el celular juegan 2 magos o más.
      * Sin la nube (compu de desarrollo), se ve lo del celular.
      */
-    verRankings(tab) {
+    verRankings(tab, alcance) {
+      // v2.63: arriba, Amigos o Mundo (con amigos, abre en Amigos); abajo, Hoy · Semana · Torre
+      // el alcance que eligió (tocando Amigos o Mundo) se respeta en la sesión; si no eligió, se calcula cada vez con la
+      // lista de amigos de la cuenta de ahora (después de vincular o en un celular nuevo, la lista llega al arrancar)
+      const clave = this.claveNube(), hayNube = window.WWAmigos && WWAmigos.activo();
+      const guardada = hayNube ? WWAmigos.listaGuardada(clave) : null;
+      if (alcance) this.rkElegido = { clave, a: alcance };
       tab = { mundo: 'hoy', diario: 'hoy', magos: 'hoy' }[tab] || tab || 'hoy';
+      const elegido = this.rkElegido && this.rkElegido.clave === clave ? this.rkElegido.a : null;
+      this.rkAlcance = elegido || ((guardada || []).length ? 'amigos' : 'mundo');
+      if (tab === 'local') this.rkAlcance = 'mundo';
+      // nunca se pidió la lista con esta cuenta: se pide y, si tiene amigos, se pasa a Amigos
+      if (hayNube && !elegido && guardada === null && Ranking.miId(clave)) {
+        WWAmigos.lista(clave).then((l) => { if (l && l.length && !(this.rkElegido && this.rkElegido.clave === clave) && this.rkAlcance === 'mundo' && this.claveNube() === clave && $('p-rankings').classList.contains('activa') && this.rankTab !== 'local') this.verRankings(this.rankTab); });
+      }
+      document.querySelectorAll('#rk-alcance button').forEach((b) => { const on = b.dataset.a === this.rkAlcance; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
       const todos = Estado.todos();
-      $('tab-local').classList.toggle('oculto', Object.keys(todos).length < 2);
+      $('tab-local').classList.toggle('oculto', Object.keys(todos).length < 2 || this.rkAlcance === 'amigos');
       document.querySelectorAll('#tabs-ranking .tab').forEach((t) => t.classList.toggle('activa', t.dataset.tab === tab));
       this.rankTab = tab;
+      if (this.rkAlcance === 'amigos') return this.verAmigosRank(tab);
       if (tab !== 'local' && Ranking.activo()) return this.verMundo(tab);
       const yo = Estado.perfil.nombre, cont = $('ranking-contenido');
       let filas;
@@ -3231,11 +3673,11 @@
       $('ranking-nota').textContent = { hoy: 'Desafío de hoy, en todo el mundo.', semana: 'Puntos del desafío sumados desde el lunes.', torre: 'La mejor subida a la Torre Arcana de cada mago.' }[sub];
       if (!$('p-rankings').classList.contains('activa')) this.mostrar('p-rankings');
       const mio = Ranking.miId(this.claveNube());
-      const lunes = (() => { const d = new Date(this.hoy + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toISOString().slice(0, 10); })();
+      const lunes = this.lunesDe(this.hoy);
       // la lista entera (hasta 500): con eso se sabe tu puesto sin tocar la base
       const pedido = sub === 'hoy' ? Ranking.topDiario(this.hoy, 500) : sub === 'semana' ? Ranking.topSemanal(lunes, 500) : Ranking.topTorre(500);
       pedido.then((rows) => {
-        if (this.mundoSub !== sub || this.rankTab !== sub) return;
+        if (this.mundoSub !== sub || this.rankTab !== sub || this.rkAlcance !== 'mundo') return;
         if (rows === null) { cont.innerHTML = '<div class="rank-vacio">Sin conexión. El ranking mundial necesita internet.</div>'; return; }
         const filas = rows.map((r) => sub === 'torre'
           ? { nombre: r.nombre, valor: r.mejor_puntaje, sub: `piso ${r.mejor_piso} · ${r.jefes} ${r.jefes === 1 ? 'jefe' : 'jefes'}`, unidad: 'PTS', yo: r.usuario === mio }
@@ -3313,7 +3755,7 @@
           <div class="stats-grilla">${num(s.palabras, 'palabras')}${num(s.puntos || 0, 'puntos')}${num(s.partidas, 'partidas')}${num(s.completas, 'bases completas')}${num('x' + s.mejorCombo, 'mejor combo')}${num(horas ? `${horas}h ${min}m` : `${min}m`, 'jugado')}${num(s.misiones || 0, 'misiones')}${num(Object.keys(p.logros).length, 'logros')}${num(s.monedasTotales, 'monedas ganadas')}</div>
           <h3 style="margin-top:10px">Palabras por largo</h3>
           <div class="dist">${Object.keys(porLargo).map(Number).sort((a, b) => a - b).map((L) => `<div class="dist-fila"><span class="dist-nombre">${L} letras</span><div class="dist-barra"><div style="width:${(porLargo[L] / maxLargo) * 100}%"></div></div><span class="dist-n">${porLargo[L]}</span></div>`).join('') || '<small>Todavía nada. ¡A jugar!</small>'}</div>
-          ${(s.mejoresPalabras || []).length ? `<h3 style="margin-top:10px">Mejores palabras</h3><div class="stats-palabras">${s.mejoresPalabras.map((x) => `<span class="chip-palabra ${x.p.length >= 6 ? 'larga' : ''}">${x.p} · ${x.n}</span>`).join('')}</div>` : ''}
+          ${(s.mejoresPalabras || []).length ? `<h3 style="margin-top:10px">Mejores palabras</h3><div class="stats-palabras">${s.mejoresPalabras.map((x) => `<span class="chip-palabra ${x.p.length >= 6 ? 'larga' : ''}">${esc(this.ver(x.p))} · ${x.n}</span>`).join('')}</div>` : ''}
         </div>
         <div class="stats-panel"><h3>🗼 Torre Arcana</h3>
           <div class="stats-grilla">${num(this.marcaTorre(p).piso + ' / 20', 'piso de la Torre')}${num(this.marcaTorre(p).puntaje, 'puntaje de la Torre')}${num(p.arcade.partidas, 'subidas')}${num(this.marcaTorre(p).jefes + ' / 4', 'jefes vencidos')}</div>
@@ -3429,6 +3871,10 @@
       if (!Estado.perfil || this.claveNube() !== clave) return;
       const lista = await WWCuenta.compras(clave);
       if (window.WWCompras && WWCompras.desdeCuenta(lista)) this.repintarPase();
+      // en la web nadie le pregunta a Play: el aviso de que vence o terminó sale de lo que dice la cuenta (no en plena partida)
+      if (Array.isArray(lista) && window.WWCompras) WWCompras.disponible().then((play) => {
+        if (!play && !(this.partida && !this.partida.terminada)) this.revisarPase();
+      }).catch(() => {});
     },
     /** Lo junto con la nube se aplica solo si sigue el mismo mago y no hay partida en curso (si no, se junta la próxima vez). */
     aplicarNube(clave, nuevo) {
@@ -4824,6 +5270,7 @@
     modal(html, botones, opc) {
       const m = $('modal'), caja = $('modal-caja');
       m.querySelectorAll('.flecha-ios').forEach((f) => f.remove());
+      caja.classList.remove('modal-resena');
       caja.innerHTML = html + '<div class="fila"></div>';
       const fila = caja.querySelector('.fila:last-child');
       if (opc && opc.cerrar) {
@@ -4837,7 +5284,9 @@
         el.className = 'btn ' + (b.clase || 'btn-secundario'); el.textContent = b.texto;
         // "Ahora no", "Cancelar"...: lo que hace el atrás de Android
         if (b.atras || (!b.accion && (botones || []).length > 1)) el.dataset.atras = '1';
-        el.addEventListener('click', () => { Audio.click(); m.classList.add('oculto'); if (b.accion) b.accion(); });
+        if (b.id) el.id = b.id;
+        // cerrar: false deja el cartel abierto (p. ej. "Compartir link", que se puede tocar de nuevo)
+        el.addEventListener('click', () => { Audio.click(); if (b.cerrar !== false) m.classList.add('oculto'); if (b.accion) b.accion(); });
         fila.appendChild(el);
       }
       m.classList.remove('oculto');

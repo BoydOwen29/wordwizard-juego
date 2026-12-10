@@ -51,6 +51,10 @@
     corazonVacio: P(corazon, '#3a4639'),
     estrella: P(estrella(16, 16.5, 12.5), C.oro) + F(estrella(16, 16.5, 5.5), '#fff1bf'),
     casa: P('M7 15 V27.5 H25 V15', C.menta) + F('M18 15 H25 V27.5 H18Z', C.mentaSh) + P('M4 16 L16 5 L28 16 L25.5 18 L16 9.5 L6.5 18Z', C.coral) + P('M13.5 27.5 V21 H18.5 V27.5', C.madera) + P('M7 15 V27.5 H25 V15'),
+    // v2.63 amigos: dos magos, uno atrás (salvia) y uno adelante con sombrero (oro)
+    amigos: P('M2.5 27.5 C2.5 21.5 6.5 18 11.5 18 C16.5 18 19.5 21 20 25 V27.5Z', C.salviaCl) + P('M11.5 8 A4.8 4.8 0 1 1 11.4 8Z', C.menta)
+      + P('M12.5 28.5 C12.5 22.5 16.5 19 21.5 19 C26.5 19 29.5 22.5 29.5 28.5Z', C.oro) + P('M21.5 10.5 A4.9 4.9 0 1 1 21.4 10.5Z', C.menta)
+      + P('M15.5 12 L21.5 2.5 L27.5 12Z', C.violeta) + F('M20.4 6.8 L22.4 6.8 L21.4 4.9Z', C.oro),
     compartir: P('M10 16 L22 9 M10 16 L22 23', null, 2.6) + [[9, 16, C.oro], [23, 8.5, C.salviaCl], [23, 23.5, C.coral]].map(([x, y, c]) => P(`M${x} ${y - 4.5} A4.5 4.5 0 1 1 ${x - .1} ${y - 4.5}Z`, c)).join(''),
     repetir: T('M24.5 13 A9 9 0 1 0 25 19') + T('M25.5 6.5 V13.5 H18.5'),
     cerrar: T('M9 9 L23 23 M23 9 L9 23'),

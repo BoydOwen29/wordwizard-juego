@@ -94,6 +94,13 @@
       for (const [c, v] of Object.entries(esObj(l) ? l : {})) out[c] = Math.max(Number(out[c]) || 0, Number(v) || 0);
       return out;
     }
+    // el pedido de reseña (vistos.resena): las veces y el día, el mayor; si puntuó en un lado, puntuó
+    if (k === 'resena' && esObj(l) && esObj(n)) {
+      const out = { veces: Math.max(l.veces || 0, n.veces || 0) };
+      const dia = [l.dia, n.dia].filter(Boolean).sort().pop(); if (dia) out.dia = dia;
+      if (l.puntuo || n.puntuo) out.puntuo = true;
+      return out;
+    }
     if (l === undefined) return b === undefined ? copia(n) : undefined;   // lo borró este dispositivo (o nunca lo tuvo)
     if (n === undefined) return b === undefined ? copia(l) : undefined;
     if (igual(l, b)) return copia(n);
@@ -258,6 +265,31 @@
       if (!p.ultimoDiario) return 0;
       if (p.ultimoDiario === fechaHoy) return p.racha;
       return this.diasPerdidos(fechaHoy) <= (p.inventario.vela || 0) ? p.racha : 0;
+    },
+
+    /**
+     * Pedir la reseña en Play (lab/pedir-resena.html, opción A): ¿toca hoy, al terminar el desafío de `hoy`?
+     * Desde el segundo día distinto de juego (el día en que se creó el mago o el de otro diario), como mucho 2 veces,
+     * 7 días entre una y otra y nunca más si tocó "Puntuar". Queda en vistos.resena, que viaja con la cuenta.
+     */
+    resenaToca(hoy) {
+      const p = this.perfil;
+      if (!p || !hoy) return false;
+      const r = (p.vistos && p.vistos.resena) || {};
+      if (r.puntuo || (r.veces || 0) >= 2) return false;
+      if (r.dia && Math.round((new Date(hoy + 'T12:00:00') - new Date(r.dia + 'T12:00:00')) / 864e5) < 7) return false;
+      const dias = new Set(Object.keys(p.diarios || {}));
+      const creado = p.creado ? new Date(p.creado) : null;
+      if (creado && !isNaN(creado) && window.WW && window.WW.claveDia) dias.add(window.WW.claveDia(creado));
+      return [...dias].some((d) => d < hoy);
+    },
+    /** Se mostró el cartel (`puntuo` false) o tocó "Puntuar en Play" (true). */
+    resenaMarcar(hoy, puntuo) {
+      const p = this.perfil;
+      const r = Object.assign({ veces: 0 }, p.vistos && p.vistos.resena);
+      if (puntuo) r.puntuo = true; else { r.veces = (r.veces || 0) + 1; r.dia = hoy; }
+      p.vistos = Object.assign({}, p.vistos, { resena: r });
+      this.guardar();
     },
 
     /** Misiones del día: las regenera si cambió la fecha. */

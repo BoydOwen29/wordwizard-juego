@@ -189,5 +189,5 @@
   const sesiones = () => leer(LS_SESIONES, {});
   /** Se olvida la sesión de ese mago en este dispositivo (salir de la cuenta) y lo que tenía en cola. */
   function olvidar(clave) { const t = sesiones(); delete t[clave]; escribir(LS_SESIONES, t); escribir(LS_COLA, leer(LS_COLA, []).filter((x) => x.clave !== clave)); }
-  window.WWRanking = { CONFIG, activo, enviarDiario, enviarTorre, topDiario, topSemanal, topTorre, miId, borrar, nombreOk, vaciarCola, sesion, sesiones, guardarSesion, olvidar, rest, auth, nombrePublico };
+  window.WWRanking = { CONFIG, activo, enviarDiario, enviarTorre, topDiario, topSemanal, topTorre, miId, borrar, nombreOk, vaciarCola, sesion, sesiones, guardarSesion, olvidar, rest, auth, nombrePublico, asegurarNombre };
 })();
