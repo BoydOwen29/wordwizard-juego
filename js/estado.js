@@ -194,7 +194,7 @@
       const todos = leerTodos();
       delete todos[nombre];
       guardarTodos(todos);
-      if (this.perfil && this.perfil.nombre === nombre) { this.perfil = null; try { localStorage.removeItem(CLAVE_ACTUAL); } catch (e) { /* nada */ } }
+      if (this.perfil && this.perfil.nombre === nombre) { this.marcarNulo('borrar'); this.perfil = null; try { localStorage.removeItem(CLAVE_ACTUAL); } catch (e) { /* nada */ } }
     },
 
     /** Saca ese mago del dispositivo y deja una copia escondida por 30 días (respaldo()). */
@@ -214,7 +214,9 @@
       return r;
     },
 
-    salir() { this.perfil = null; try { localStorage.removeItem(CLAVE_ACTUAL); } catch (e) { /* nada */ } },
+    /** Quién dejó el juego sin mago (para el diagnóstico de App.sinMago, 11/12/2026). */
+    marcarNulo(como) { this.ultimoNulo = { como, t: Date.now(), pila: String(new Error().stack || '').slice(0, 700) }; },
+    salir() { this.marcarNulo('salir'); this.perfil = null; try { localStorage.removeItem(CLAVE_ACTUAL); } catch (e) { /* nada */ } },
 
     /** Todos los perfiles del dispositivo (solo lectura, para rankings). */
     todos() { return leerTodos(); },

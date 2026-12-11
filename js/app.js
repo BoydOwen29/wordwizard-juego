@@ -66,7 +66,7 @@
   const $ = (id) => document.getElementById(id);
 
   const CONFIG = {
-    version: '2.63.2',
+    version: '2.63.3',
     diario: { tiempo: 180 },
     arcade: { tiempo: 75, tiempoJefe: 110, vidas: 3 },
     monedasEstrella: 3,   // v2.55: cada estrella nueva de un piso (Torre y capítulos), dentro del tope diario de la Torre
@@ -1474,6 +1474,7 @@
     },
 
     nuevaPartida(modo, opts) {
+      if (this.sinMago()) return;
       opts = opts || {};
       const p = Estado.perfil;
       if (!opts.continuar) this.nivelSesion = p.nivel;
@@ -1734,6 +1735,7 @@
     },
 
     tic() {
+      if (this.sinMago()) return;
       const pa = this.partida;
       if (!pa || pa.terminada || pa.congelado || pa.pausaDesde) return;
       if (pa.rafaga) this.rafaga(pa);
@@ -1826,6 +1828,7 @@
     },
 
     enviar() {
+      if (this.sinMago()) return;
       const pa = this.partida;
       if (!pa || pa.terminada || pa.bloqueo || pa.congelado) return;
       const w = pa.seleccion.map((i) => pa.fichas[i].l).join('');
@@ -2065,6 +2068,7 @@
 
     // ------------------------------------------------------------ fin de partida
     pedirSalir() {
+      if (this.sinMago()) return;
       const pa = this.partida;
       if (!pa || pa.terminada) {
         if (pa && pa.modo === 'arcade' && pa.arcade && !pa.arcade.cerrada && !document.querySelector('#modal:not(.oculto)')) return this.cerrarArcade(pa);
@@ -4731,8 +4735,31 @@
       this.globo(T('Te la muestro: tocá las letras que brillan'), 'ok');
       this.pintarGuia();
     },
+    /**
+     * El mago desapareció en plena partida (11/12/2026: un jugador nuevo de la 2.63.2 quedó trabado en la guía, sin
+     * causa encontrada). Se vuelve a cargar el último mago; si no está, la partida se corta y se va al inicio. Avisa una
+     * vez con datos para encontrar la causa (Estado.ultimoNulo dice quién lo sacó). true = no hay mago, no seguir.
+     */
+    sinMago() {
+      if (Estado.perfil) return false;
+      if (!this.partida && this.pantalla !== 'p-juego') return true;   // sin partida no hay nada que rescatar
+      const nombres = Object.keys(Estado.todos());
+      const p = Estado.cargar() || (nombres.length === 1 ? Estado.cargar(nombres[0]) : null);
+      if (!this._avisoSinMago && window.WWReportes && WWReportes.error) {
+        this._avisoSinMago = true;
+        const pa = this.partida;
+        WWReportes.error('Diagnóstico: partida sin mago', { recuperado: !!p, magos: nombres.length, pantalla: this.pantalla, modo: pa && pa.modo, guia: !!(pa && pa.opts && pa.opts.guia), nulo: Estado.ultimoNulo || null });
+      }
+      if (p) return false;
+      const pa = this.partida;
+      if (pa && !pa.terminada) { pa.terminada = true; clearInterval(pa.timer); this.limpiarEfectos(); }
+      this._despuesGuia = null;
+      this.renderPerfiles(); this.mostrar('p-titulo');
+      return true;
+    },
     /** Fin de la partida guiada (saltada: tocó "Saltar" o la ✕): queda hecha y sigue con lo que había tocado el jugador. */
     terminarGuia(saltada) {
+      if (this.sinMago()) return;
       const pa = this.partida, p = Estado.perfil, sig = this._despuesGuia || { modo: 'diario', opts: {} };
       this._despuesGuia = null;
       p.tutorial = true; Estado.guardar();
