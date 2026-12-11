@@ -66,7 +66,7 @@
   const $ = (id) => document.getElementById(id);
 
   const CONFIG = {
-    version: '2.63.1',
+    version: '2.63.2',
     diario: { tiempo: 180 },
     arcade: { tiempo: 75, tiempoJefe: 110, vidas: 3 },
     monedasEstrella: 3,   // v2.55: cada estrella nueva de un piso (Torre y capítulos), dentro del tope diario de la Torre
@@ -231,6 +231,10 @@
         if (am != null) {
           if (window.WWAmigos) WWAmigos.guardarPendiente(am);
           q.delete('amigo'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+          // v2.63.2: en el iPhone el link abre Safari y no el juego del inicio (Apple no deja otra cosa). Si Safari no tiene mago,
+          // se pregunta si ya lo tiene instalado y se le copia el código para pegarlo allá (lab/amigo-iphone.html, A)
+          const cod = window.WWAmigos && WWAmigos.normalizar(am);
+          if (cod && this.esIOS && !this.instalada && !Object.keys(Estado.todos()).length) setTimeout(() => this.amigoEnSafari(cod), 1500);
         }
       } catch (e) { /* nada */ }
       setTimeout(() => { this.arrancarAmigos(); }, 3500);
@@ -3361,6 +3365,23 @@
       return `${n[0]}, ${n[1]} (+${n.length - 2})`;
     },
 
+    /** iPhone, Safari sin mago y llegó con un link de amigo: ¿lo tiene en el inicio? Copiar el código y pegarlo allá. */
+    amigoEnSafari(cod) {
+      if (Estado.perfil || !$('modal').classList.contains('oculto')) return;
+      const ver = WWAmigos.formato(cod);
+      this.modal(`<div class="modal-silabo" data-pose="happy"></div><h3>${esc(T('¿YA TENÉS WORD WIZARD EN TU INICIO?'))}</h3>
+        <p>${esc(T('Te invitaron a ser amigos. Si jugás desde el ícono de tu pantalla de inicio, copiá el código y pegalo ahí.'))}</p>`, [
+        { texto: T('Copiar código'), clase: 'btn-primario', accion: () => {
+          const listo = () => this.modal(`<h3>${esc(T('¡CÓDIGO COPIADO!'))}</h3><div class="am-codigo"><b data-no-t>${esc(ver)}</b></div>
+            <p>${esc(T('Abrí Word Wizard desde el ícono de tu pantalla de inicio y pegalo en Mi mago → Amigos → Agregar con código.'))}</p>`, [{ texto: T('Entendido'), clase: 'btn-primario' }]);
+          const fallo = () => this.modal(`<h3>${esc(T('TU CÓDIGO DE AMIGO'))}</h3><div class="am-codigo"><b data-no-t>${esc(ver)}</b></div>
+            <p>${esc(T('Anotalo y escribilo en el juego del inicio: Mi mago → Amigos → Agregar con código.'))}</p>`, [{ texto: T('Entendido'), clase: 'btn-primario' }]);
+          try { navigator.clipboard.writeText(ver).then(listo, fallo); } catch (e) { fallo(); }
+        } },
+        { texto: T('Es la primera vez, jugar acá'), clase: 'btn-secundario' },
+      ]);
+    },
+
     /** El código que llegó con ?amigo=: se usa cuando hay mago, señal y no hay una partida en curso. */
     async usarAmigoPendiente(cod) {
       const r = await WWAmigos.sumar(this.claveNube(), Estado.perfil.nombre, cod);
@@ -3424,7 +3445,7 @@
         <div class="am-codigo"><small>${esc(T('Tu código'))}</small><b id="am-cod" data-no-t>${cod ? esc(WWAmigos.formato(cod.directo)) : '····-····'}</b></div>
         <p class="am-ayuda">${esc(T('Pasale tu código o tu link a quien quieras: con eso se suman de una y se comparan en el ranking.'))}</p>
         <div class="am-botones"><button class="btn btn-primario" id="am-compartir" ${cod ? '' : 'disabled'}>${WWIconos.html('compartir')} ${esc(T('Compartir link'))}</button><button class="btn btn-secundario" id="am-agregar">${esc(T('Agregar con código'))}</button></div>
-        <div id="am-tipear" class="am-tipear oculto"><input id="am-input" class="modal-input" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7MP-3XQA" aria-label="${esc(T('Código de tu amigo'))}"><button class="btn btn-primario" id="am-sumar">${esc(T('Sumar'))}</button><p class="am-msj" id="am-msj" aria-live="polite" data-no-t></p></div>
+        <div id="am-tipear" class="am-tipear oculto${navigator.clipboard && navigator.clipboard.readText ? ' con-pegar' : ''}"><input id="am-input" class="modal-input" maxlength="200" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7MP-3XQA" aria-label="${esc(T('Código de tu amigo'))}">${navigator.clipboard && navigator.clipboard.readText ? `<button class="btn btn-secundario" id="am-pegar">${esc(T('Pegar'))}</button>` : ''}<button class="btn btn-primario" id="am-sumar">${esc(T('Sumar'))}</button><p class="am-msj" id="am-msj" aria-live="polite" data-no-t></p></div>
         <div id="am-solicitudes" data-no-t></div>
         <div id="am-lista" data-no-t><div class="rank-vacio">${esc(T('Cargando…'))}</div></div>
         <button class="pase-link am-rotar" id="am-rotar">${esc(T('Cambiar mi link'))}</button>`,
@@ -3459,6 +3480,16 @@
         if (r.estado === 'ok' || r.estado === 'pedida') { $('am-input').value = ''; this.pintarListaAmigos(); }
       };
       $('am-sumar').addEventListener('click', () => { Audio.click(); sumarTipeado(); });
+      // v2.63.2: pegar lo copiado (el código que copió en Safari, o uno que le mandaron); en el iPhone sale la burbujita "Pegar" de Apple
+      if ($('am-pegar')) $('am-pegar').addEventListener('click', async () => {
+        Audio.click();
+        let txt = '';
+        try { txt = await navigator.clipboard.readText(); } catch (e) { /* no dio permiso o no hay nada */ }
+        if (!$('am-input')) return;
+        const c = WWAmigos.normalizar(txt);
+        if (!c) { $('am-msj').classList.remove('bien'); $('am-msj').textContent = T('No hay un código copiado. Escribilo, como K7MP-3XQA.'); return; }
+        $('am-input').value = WWAmigos.formato(c); $('am-msj').textContent = '';
+      });
       $('am-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') sumarTipeado(); });
       // cambiar mi link: dos toques (el primero explica qué pasa)
       $('am-rotar').addEventListener('click', async () => {
