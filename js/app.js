@@ -66,7 +66,7 @@
   const $ = (id) => document.getElementById(id);
 
   const CONFIG = {
-    version: '2.64.0',
+    version: '2.64.1',
     diario: { tiempo: 180 },
     arcade: { tiempo: 75, tiempoJefe: 110, vidas: 3 },
     monedasEstrella: 3,   // v2.55: cada estrella nueva de un piso (Torre y capítulos), dentro del tope diario de la Torre
@@ -2052,7 +2052,8 @@
 
     toast(html, clase, accion) {
       const t = document.createElement('div');
-      t.className = 'toast' + (clase ? ' ' + clase : ''); t.innerHTML = html;
+      t.className = 'toast' + (clase ? ' ' + clase : '') + (accion ? ' accion' : ''); t.innerHTML = html;
+      // con acción se puede tocar (sin la clase 'accion' el toque pasaba al botón de abajo: 13/12/2026)
       if (accion) { t.addEventListener('click', () => { t.remove(); accion(); }); t.style.animationDuration = '12s'; }
       const cont = $('toasts');
       while (cont.children.length >= 3) cont.firstChild.remove();
