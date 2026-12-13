@@ -291,6 +291,12 @@ body.lugar-cielo .tinte { opacity: 1; background: radial-gradient(90% 60% at 50%
 .globo.wow { background: var(--oro); color: #2a2412; animation: globoWow .5s var(--spring); } .globo.wow::before { border-right-color: var(--oro); }
 @keyframes globo { from { transform: scale(.6); opacity: 0; } }
 @keyframes globoWow { from { transform: scale(.5) rotate(-6deg); } 60% { transform: scale(1.1) rotate(2deg); } }
+/* las metas del primer desafío (lab/primer-desafio.html, B) */
+.metas-primera { position: absolute; left: 4px; top: 2px; display: flex; align-items: center; gap: 4px; z-index: 2; pointer-events: none; }
+.metas-primera b { font: 700 calc(11px * var(--letra, 1)) var(--display); color: var(--texto-suave); letter-spacing: .5px; text-transform: uppercase; margin-right: 2px; }
+.metas-primera span { min-width: 24px; text-align: center; font: 700 calc(12px * var(--letra, 1)) var(--display); padding: 1px 6px; border-radius: 999px; background: rgba(15,29,34,.62); color: var(--texto-suave); border: 2px solid transparent; }
+.metas-primera span.ok { background: var(--oro); color: #2a2412; border-color: #1d2620; }
+.metas-primera span.pum { animation: pum .45s var(--spring); }
 .combo { position: absolute; right: 6px; top: 0; font-family: var(--display); font-weight: 700; font-size: calc(20px * var(--letra, 1)); color: var(--oro); text-shadow: 0 0 14px rgba(242,198,109,.6); }
 .combo.pum { animation: pum .45s var(--spring); }
 .combo.fuego::after { content: ' 🔥'; }

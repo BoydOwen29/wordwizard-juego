@@ -926,4 +926,7 @@ window.WWI18n && WWI18n.registrar('en', {   // si i18n.js no llegó, index.html 
   "Revancha": "Rematch",
   "¿Le ganás con una palabra nueva?": "Can you beat them with a new word?",
   "Retar": "Challenge",
+  "{n} palabras": "{n} words",
+  "Arrancá por las cortas: las de 3 o 4 letras ya valen": "Start with the short ones: 3 or 4 letters already count",
+  "¡Meta de {n} palabras!": "Goal: {n} words!",
 });

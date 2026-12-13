@@ -66,7 +66,7 @@
   const $ = (id) => document.getElementById(id);
 
   const CONFIG = {
-    version: '2.64.1',
+    version: '2.64.2',
     diario: { tiempo: 180 },
     arcade: { tiempo: 75, tiempoJefe: 110, vidas: 3 },
     monedasEstrella: 3,   // v2.55: cada estrella nueva de un piso (Torre y capítulos), dentro del tope diario de la Torre
@@ -1589,6 +1589,9 @@
         hornoFrio: !!(jefe && cap && cap.id === 'pueblito'),
       };
       const pa = this.partida;
+      // el primer desafío de un mago nuevo (lab/primer-desafio.html, A + B, Owen 13/12/2026): si se traba 20 s, Silabo
+      // da una pista (hasta 3) y arriba hay tres metas chicas. Antes, 1 de cada 5 nuevos cerraba el primer desafío a la mitad.
+      if (modo === 'diario' && !Object.keys(p.diarios || {}).length) pa.primera = { pistas: 0, desde: Date.now(), metas: [3, 6, 9], alento: false };
       if (pa.arcade) { pa.arcade.piso = piso; pa.arcade.usadas.push(base); if (!cap) this.guardarSubida(pa.arcade, piso); }
       const lugar = cap ? { id: cap.lugar || cap.id } : modo === 'arcade' ? WW_LUGARES.dePiso(piso) : modo === 'practica' || modo === 'archivo' || modo === 'reto' ? { id: FONDOS['p-practica'] } : null;
       const lugarNuevo = lugar && (piso === 1 || WW_LUGARES.dePiso(piso - 1).id !== lugar.id) && !opts.reintento;
@@ -1649,6 +1652,7 @@
       $('aliados').classList.add('oculto');
       $('hud-tiempo').classList.remove('congelado'); $('fichas').classList.remove('apagon');
       $('barra-rango').classList.toggle('hp', !!pa.jefe);
+      this.renderMetasPrimera();
       this.renderFichas();
       this.renderSeleccion();
       this.renderEncontradas();
@@ -1662,6 +1666,29 @@
       marcas.innerHTML = '';
       if (pa.modo !== 'arcade') for (const r of WW.RANGOS) { if (r.pct > 0 && r.pct < 100) { const i = document.createElement('i'); i.style.left = r.pct + '%'; marcas.appendChild(i); } }
       this.magos.juego.setPaleta(p.sombrero);
+    },
+
+    /** Las tres metas chicas del primer desafío (3, 6 y 9 palabras). */
+    renderMetasPrimera(recien) {
+      const pa = this.partida, el = $('metas-primera');
+      if (!el) return;
+      el.classList.toggle('oculto', !pa.primera);
+      if (!pa.primera) { el.innerHTML = ''; return; }
+      el.innerHTML = `<b>${esc(T('Palabras'))}</b>` + pa.primera.metas.map((m) => `<span class="${pa.encontradas.length >= m ? 'ok' : ''}${m === recien ? ' pum' : ''}">${m}</span>`).join('');
+    },
+    /** En el reloj del primer desafío: aliento al minuto si va flojo, y una pista cada 20 s sin acertar (hasta 3). */
+    primeraAvanza(pa) {
+      const g = pa.primera, ahora = Date.now();
+      if (pa.bloqueo || pa.seleccion.length > 2) return;   // está armando una palabra: no se lo interrumpe
+      if (!g.alento && ahora - pa.inicio >= 60000 && pa.encontradas.length <= 2) {
+        g.alento = true; g.desde = Math.max(g.desde, ahora - 10000);
+        this.globo(T('Arrancá por las cortas: las de 3 o 4 letras ya valen'), 'ok');
+        return;
+      }
+      if (g.pistas < 3 && ahora - Math.max(g.desde, pa.ultimoAcierto) >= 20000) {
+        g.pistas++; g.desde = ahora; this._consejoDado = true;
+        this.ayudaNovato(pa); this.magos.juego.animar('saludo', 900);
+      }
     },
 
     renderFichas() {
@@ -1794,6 +1821,7 @@
       if (pa.niebla) this.nieblaAvanza(pa);
       if (pa.apagon) this.apagonAvanza(pa);
       if (pa.ventisca) this.ventiscaAvanza(pa);
+      if (pa.primera) this.primeraAvanza(pa);
       // la Paciencia de Doña Lenta: el reloj se queda quieto mientras dura
       if (pa.pacienciaHasta) {
         if (Date.now() < pa.pacienciaHasta) pa.deadline = Date.now() + pa.pacienciaResto;
@@ -1931,6 +1959,11 @@
       if (!pa.mejorPalabra || base > WW.puntosPalabra(pa.mejorPalabra, pa.base)) pa.mejorPalabra = w;
 
       this._ayudaNovato = false;
+      if (pa.primera) {
+        const m = pa.primera.metas.find((x) => x === pa.encontradas.length);
+        this.renderMetasPrimera(m);
+        if (m) setTimeout(() => { if (this.partida === pa && !pa.terminada) this.globo(T('¡Meta de {n} palabras!', { n: m }) + ' ' + '⭐'.repeat(pa.primera.metas.indexOf(m) + 1), 'wow'); }, 650);
+      }
       // stats de perfil (lo revelado con el ojo no cuenta)
       if (!revelada) {
         p.stats.palabras += 1;
