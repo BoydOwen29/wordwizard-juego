@@ -204,6 +204,10 @@ body.lugar-cielo .tinte { opacity: 1; background: radial-gradient(90% 60% at 50%
 .tarjeta-jugador { display: flex; gap: 10px; align-items: center; padding: 10px 16px 10px 8px; margin-bottom: 14px; }
 .tarjeta-datos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
 .tarjeta-nombre { font-size: calc(24px * var(--letra, 1)); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1; font-weight: 700; }
+/* el nombre se toca para cambiarlo (13/12/2026) */
+button.tarjeta-nombre { display: flex; align-items: center; gap: 6px; max-width: 100%; background: none; border: 0; padding: 0; font-family: inherit; text-align: left; cursor: pointer; }
+button.tarjeta-nombre span { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+button.tarjeta-nombre .ic { flex: none; width: .8em; height: .8em; opacity: .85; }
 .tarjeta-titulo { font-size: calc(12px * var(--letra, 1)); color: var(--texto-suave); font-weight: 800; }
 .barra-xp { position: relative; height: 16px; background: rgba(20,33,40,.5); border-radius: 999px; overflow: hidden; }
 .barra-xp > div { height: 100%; width: 0; border-radius: 999px; background: var(--menta); transition: width .8s var(--suave); position: relative; overflow: hidden; box-shadow: 0 0 12px rgba(223,235,214,.7); }

@@ -929,4 +929,5 @@ window.WWI18n && WWI18n.registrar('pt', {   // si i18n.js no llegó, index.html 
   "{n} palabras": "{n} palavras",
   "Arrancá por las cortas: las de 3 o 4 letras ya valen": "Comece pelas curtas: as de 3 ou 4 letras já valem",
   "¡Meta de {n} palabras!": "Meta de {n} palavras!",
+  "Así te ven en el ranking y tus amigos.": "É assim que te veem no ranking e seus amigos.",
 });

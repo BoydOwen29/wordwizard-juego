@@ -66,7 +66,7 @@
   const $ = (id) => document.getElementById(id);
 
   const CONFIG = {
-    version: '2.64.2',
+    version: '2.64.3',
     diario: { tiempo: 180 },
     arcade: { tiempo: 75, tiempoJefe: 110, vidas: 3 },
     monedasEstrella: 3,   // v2.55: cada estrella nueva de un piso (Torre y capítulos), dentro del tope diario de la Torre
@@ -1288,6 +1288,7 @@
       $('aj-vibracion').addEventListener('change', (e) => { Estado.perfil.ajustes.vibracion = e.target.checked; Estado.guardar(); });
       $('aj-grilla').addEventListener('change', (e) => { Estado.perfil.ajustes.grilla = e.target.checked; Estado.guardar(); });
       $('aj-nombre').addEventListener('click', () => this.cambiarNombre());
+      $('menu-nombre-btn').addEventListener('click', () => this.cambiarNombre());
       $('aj-tutorial').addEventListener('click', () => { Audio.click(); this.tutorial(); });
       $('aj-exportar').addEventListener('click', () => this.exportar());
       $('aj-borrar').addEventListener('click', () => {
@@ -4753,12 +4754,20 @@
 
     cambiarNombre() {
       Audio.click();
-      this.modal(`<h3>CAMBIAR NOMBRE</h3><input class="modal-input" id="modal-nombre" type="text" maxlength="16" value="${esc(Estado.perfil.nombre)}">`, [
+      this.modal(`<h3>CAMBIAR NOMBRE</h3><p>${esc(T('Así te ven en el ranking y tus amigos.'))}</p><input class="modal-input" id="modal-nombre" type="text" maxlength="16" value="${esc(Estado.perfil.nombre)}" autocomplete="off" autocapitalize="words" spellcheck="false">`, [
         { texto: 'Cancelar', clase: 'btn-secundario' },
         { texto: 'Guardar', clase: 'btn-primario', accion: () => {
-          const v = $('modal-nombre') ? $('modal-nombre').value : '';
-          if (Estado.renombrar(v)) { Estado.perfil.nombreAuto = false; Estado.guardar(); this.toast('✏️ Nombre cambiado'); this.verAjustes(); }
-          else this.toast('Ese nombre ya existe o no sirve');
+          const p = Estado.perfil, antes = p.nombre, v = ($('modal-nombre') ? $('modal-nombre').value : '').trim();
+          if (!v || v === antes) return;
+          if (!Estado.renombrar(v)) return this.toast('Ese nombre no sirve');
+          if (p.nombreAuto) this.metrica('nombre_propio');
+          p.nombreAuto = false; Estado.guardar();
+          // el nombre del ranking y el que ven los amigos se cambia ya, no recién en la próxima partida (13/12/2026)
+          const clave = this.claveNube();
+          if (Ranking.activo()) Ranking.sesion(clave).then((s) => s && Ranking.asegurarNombre(clave, s, p.nombre)).catch(() => {});
+          this.toast(T('✏️ Ahora sos {n}', { n: esc(p.nombre) }));
+          this.pintarPerfil();
+          if (this.pantalla === 'p-ajustes') this.verAjustes();
         } },
       ]);
       setTimeout(() => { const i = $('modal-nombre'); if (i) { i.focus(); i.select(); } }, 100);
