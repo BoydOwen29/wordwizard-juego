@@ -66,7 +66,7 @@
   const $ = (id) => document.getElementById(id);
 
   const CONFIG = {
-    version: '2.63.3',
+    version: '2.64.0',
     diario: { tiempo: 180 },
     arcade: { tiempo: 75, tiempoJefe: 110, vidas: 3 },
     monedasEstrella: 3,   // v2.55: cada estrella nueva de un piso (Torre y capítulos), dentro del tope diario de la Torre
@@ -236,6 +236,12 @@
           const cod = window.WWAmigos && WWAmigos.normalizar(am);
           if (cod && this.esIOS && !this.instalada && !Object.keys(Estado.todos()).length) setTimeout(() => this.amigoEnSafari(cod), 1500);
         }
+        // rama retos: llegó con el link de un reto (?reto=código): se guarda y se abre apenas haya mago (usarRetoPendiente)
+        const rt = q.get('reto');
+        if (rt != null) {
+          if (window.WWRetos) WWRetos.guardarPendiente(rt);
+          q.delete('reto'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+        }
       } catch (e) { /* nada */ }
       setTimeout(() => { this.arrancarAmigos(); }, 3500);
       const aviso = /[?&]aviso=1/.test(location.search);
@@ -265,6 +271,8 @@
         $('titulo-cargando').classList.add('oculto');
         this.renderPerfiles();
         $('titulo-perfiles').classList.remove('oculto');
+        // con un reto por link se saltea el título: el que no tiene mago lo tiene al toque (con nombre del bosque)
+        if (this.entrarPorReto()) return;
         this.cuentaAlAbrir();
         if (window.WWDiag) WWDiag.etapa('titulo');
       }, 60);
@@ -874,6 +882,8 @@
       this.repararMisionDiario();
       this.pintarPerfil();
       this.mostrar('p-menu');
+      // un reto que llegó por link va primero (sin novedades ni Pase encima)
+      if (window.WWRetos && WWRetos.pendiente()) { this.usarRetoPendiente(); return; }
       this.arrancarAmigos();
       // las novedades van solas: ese día no se ofrece el Pase ni la cuenta encima
       if (!this.novedades() && !this.avisoCapitulo()) { this.momentosPase(); this.momentoCuenta(); }
@@ -908,7 +918,7 @@
       return true;
     },
 
-    novedades() { return this.novedades244() || this.novedades255() || this.novedades263(); },
+    novedades() { return this.novedades244() || this.novedades255() || this.novedades263() || this.novedades264(); },
     /**
      * v2.63 (10/12/2026): para el que ya jugaba antes de esta versión, una vez: amigos (link, código y ranking propio),
      * nombres y apodos como palabras extra y la Práctica que arranca con ¡A JUGAR!. El último paso lleva a sumar amigos.
@@ -931,6 +941,21 @@
         ] : [{ texto: T('Siguiente'), clase: 'btn-primario', accion: () => setTimeout(() => paso(i + 1), 120) }]);
       };
       setTimeout(() => { if (this.pantalla === 'p-menu' && $('modal').classList.contains('oculto')) paso(0); }, 450);
+      return true;
+    },
+    /** v2.64 (13/12/2026): para el que ya jugaba, una vez: Retá a un amigo (lo pidió un jugador el 12/12). */
+    novedades264() {
+      const p = Estado.perfil;
+      if (!p || (p.vistos && p.vistos.nov264)) return false;
+      const jugo = (p.stats && p.stats.partidas > 0) || (p.arcade && p.arcade.partidas > 0);
+      if (!jugo || String(p.creado) > '2026-12-13T12:00:00') return false;
+      const marcar = () => { p.vistos = Object.assign({}, p.vistos, { nov264: true }); Estado.guardar(); };
+      const botones = [{ texto: T('¡A jugar!'), clase: this.retoDisponible() ? 'btn-secundario' : 'btn-primario', accion: marcar }];
+      if (this.retoDisponible()) botones.push({ texto: T('Retar a alguien'), clase: 'btn-primario', accion: () => { marcar(); setTimeout(() => this.abrirRetar({ entrada: 'novedad' }), 120); } });
+      setTimeout(() => {
+        if (this.pantalla !== 'p-menu' || !$('modal').classList.contains('oculto')) return;
+        this.modal(`<h3>${T('¡NUEVO: RETÁ A UN AMIGO!')}</h3><div class="modal-silabo" data-pose="happy"></div><p>${T('Jugás 3 minutos y le mandás <b>tus mismas letras</b> a quien quieras, por link o adentro del juego.')}</p><p>${T('Juega con tu marca y se ven <b>frente a frente</b>. Sin poderes y sin tocar tu ranking.')}</p>`, botones);
+      }, 450);
       return true;
     },
     /** v2.55 (11/11/2026): para el que ya subió la Torre o jugó un capítulo, una vez: estrellas y vidas que pesan. */
@@ -1091,6 +1116,16 @@
       $('btn-diario-sub').dataset.amigos = '';
       if (!jugado && !enCurso) this.amigosJugaronHoy(n);
       $('btn-diario-estado').textContent = enCurso ? 'EN CURSO' : '';
+      // rama retos (lab/reta-amigo.html, inicio C): con el desafío hecho, el botón se achica y en su lugar va "Retá a un amigo"
+      const conReto = !!jugado && this.retoDisponible();
+      $('btn-diario').classList.toggle('oculto', conReto);
+      $('inicio-hecho').classList.toggle('oculto', !conReto);
+      $('btn-retar-inicio').classList.toggle('oculto', !conReto);
+      if (conReto) {
+        const man = new Date(); man.setHours(24, 0, 0, 0);
+        $('inicio-hecho-txt').textContent = T('Desafío #{n} hecho · vuelve en {h} h', { n, h: Math.max(1, Math.ceil((man - Date.now()) / 3600000)) });
+        $('inicio-hecho-pts').textContent = jugado.puntos;
+      }
       this.renderMisiones();
     },
 
@@ -1189,6 +1224,11 @@
         Audio.click();
         this.nuevaPartida('practica', { largo: this.largoPractica || 7, reloj: $('practica-reloj').checked });
       });
+      // rama retos: las entradas a la hoja "Retar" (lab/reta-amigo.html, partes 1 y 2)
+      $('practica-retar').addEventListener('click', () => { Audio.click(); this.abrirRetar({ entrada: 'practica', pest: 'amigos', largo: this.largoPractica || 7 }); });
+      $('btn-retar-inicio').addEventListener('click', () => { Audio.click(); this.abrirRetar({ entrada: 'inicio', pest: 'link' }); });
+      $('inicio-hecho').addEventListener('click', () => { Audio.click(); this.jugarDiario(); });
+      $('btn-retar').addEventListener('click', () => { Audio.click(); this.retarDesdeResultado(); });
 
       // juego
       $('fichas').addEventListener('click', (e) => {
@@ -1260,11 +1300,11 @@
       $('btn-cuenta-entrar').addEventListener('click', () => { Audio.despertar(); this.entrarCuenta(null); });
 
       window.addEventListener('beforeunload', (e) => {
-        if (this.partida && !this.partida.terminada && this.partida.modo === 'diario') { e.preventDefault(); e.returnValue = ''; }
+        if (this.partida && !this.partida.terminada && (this.partida.modo === 'diario' || (this.partida.modo === 'reto' && this.partida.opts.reto))) { e.preventDefault(); e.returnValue = ''; }
       });
       document.addEventListener('visibilitychange', () => {
         const pa = this.partida; if (!pa || pa.terminada) return;
-        if (pa.modo !== 'diario' && pa.deadline && !pa.congelado) {
+        if (pa.modo !== 'diario' && pa.modo !== 'reto' && pa.deadline && !pa.congelado) {   // el reto, como el desafío: el reloj no se frena
           if (document.hidden) pa.pausaDesde = Date.now();
           else if (pa.pausaDesde) { pa.deadline += Date.now() - pa.pausaDesde; pa.pausaDesde = 0; }
         }
@@ -1410,6 +1450,11 @@
 
     // ============================================================ partidas
     jugarDiario() {
+      // sin mago cargado (13/12/2026, un caso desde el título): se vuelve a cargar o se queda en el inicio
+      if (!Estado.perfil && !Estado.cargar()) {
+        if (window.WWReportes && WWReportes.error) WWReportes.error('Diagnóstico: desafío sin mago', { pantalla: this.pantalla, magos: Object.keys(Estado.todos()).length, nulo: Estado.ultimoNulo || null });
+        this.renderPerfiles(); return this.mostrar('p-titulo');
+      }
       const p = Estado.perfil;
       this.hoy = WW.claveDia();
       const hecho = p.diarios[K(this.hoy)];
@@ -1432,6 +1477,8 @@
         return { base: desafio.p, numero };
       }
       if (opts.guia) return { base: LOCAL.guia };
+      // rama retos: el que recibe juega la palabra del reto; tu marca, una nueva del largo elegido (nunca la de hoy)
+      if (modo === 'reto') return opts.base ? { base: opts.base } : this.elegirBase('practica', { largo: opts.largo || 7 });
       const deHoy = WW.palabraDelDia(this.pool).desafio.p;
       if (modo === 'practica') {
         const cands = this.pool.filter((c) => c.l === (opts.largo || 7) && c.p !== deHoy);
@@ -1478,13 +1525,14 @@
       opts = opts || {};
       const p = Estado.perfil;
       if (!opts.continuar) this.nivelSesion = p.nivel;
-      if (!p.tutorial && !opts.guia) {
+      if (!p.tutorial && !opts.guia && !opts.reto) {
         // la primera vez se aprende jugando (v2.41, lab/primera-partida.html, opción A); el carrusel queda en "Cómo jugar"
         if (LOCAL.guia) return this.empezarGuia(modo, opts);
         return this.tutorial(() => { p.tutorial = true; Estado.guardar(); this.nuevaPartida(modo, opts); });
       }
       if (!opts.guia && !opts.reanudar && !opts.continuar) this.metrica('inicio');
-      if (modo === 'practica' && !opts.tutorial) {
+      // la marca de un reto desde "Jugar para retar" cuenta como una práctica del día (lab/reta-amigo.html); recibir uno, nunca
+      if ((modo === 'practica' && !opts.tutorial) || (modo === 'reto' && opts.marca && opts.entrada === 'practica')) {
         if (this.practicasQuedan() <= 0) { this.mostrar('p-practica'); return this.avisoPracticas(); }
         this.practicasHoy().n += 1; Estado.guardar();
       }
@@ -1501,6 +1549,7 @@
       const fichas = base.split('').map((l) => ({ l, usada: false }));
       let tiempo = null;
       if (modo === 'diario' || modo === 'archivo') tiempo = CONFIG.diario.tiempo;
+      else if (modo === 'reto') tiempo = opts.restante || CONFIG.diario.tiempo;
       else if (modo === 'arcade') tiempo = jefe ? CONFIG.arcade.tiempoJefe : CONFIG.arcade.tiempo;
       else if (opts.reloj) tiempo = CONFIG.practica.tiempo;
 
@@ -1541,7 +1590,7 @@
       };
       const pa = this.partida;
       if (pa.arcade) { pa.arcade.piso = piso; pa.arcade.usadas.push(base); if (!cap) this.guardarSubida(pa.arcade, piso); }
-      const lugar = cap ? { id: cap.lugar || cap.id } : modo === 'arcade' ? WW_LUGARES.dePiso(piso) : modo === 'practica' || modo === 'archivo' ? { id: FONDOS['p-practica'] } : null;
+      const lugar = cap ? { id: cap.lugar || cap.id } : modo === 'arcade' ? WW_LUGARES.dePiso(piso) : modo === 'practica' || modo === 'archivo' || modo === 'reto' ? { id: FONDOS['p-practica'] } : null;
       const lugarNuevo = lugar && (piso === 1 || WW_LUGARES.dePiso(piso - 1).id !== lugar.id) && !opts.reintento;
       this.ponerLugar(lugar);
       if (lugarNuevo && !jefe && modo === 'arcade') setTimeout(() => this.banner(lugar.icono, lugar.nombre, 'Pisos ' + lugar.rango), 250);
@@ -1564,10 +1613,13 @@
         this.magos.jefe.animar('cast', 1200);
       } else {
         Audio.setTempo(false);
-        this.globo(modo === 'arcade' ? `Piso ${piso}: llegá a ${objetivo} pts` : modo === 'diario' ? (opts.reanudar ? '¡Seguimos! Dale que queda poco' : `Desafío #${numero}. ¡Suerte!`) : modo === 'archivo' ? `Desafío #${numero} del archivo. ¡Suerte!` : 'Sin apuro. ¡A buscar!');
+        this.globo(modo === 'arcade' ? `Piso ${piso}: llegá a ${objetivo} pts` : modo === 'diario' ? (opts.reanudar ? '¡Seguimos! Dale que queda poco' : `Desafío #${numero}. ¡Suerte!`) : modo === 'archivo' ? `Desafío #${numero} del archivo. ¡Suerte!`
+          : modo === 'reto' ? (opts.reto ? T('A superar: {p}. ¡Suerte!', { p: opts.reto.puntos }) : T('Esta es tu marca: 3 minutos, sin poderes')) : 'Sin apuro. ¡A buscar!');
         this.magos.juego.animar('happy', 600);
-        if (opts.guia) this.pasoGuia('inicio'); else this.consejoAlEmpezar(pa);
+        if (opts.guia) this.pasoGuia('inicio'); else if (modo !== 'reto') this.consejoAlEmpezar(pa);
       }
+      // el reto arranca con 3, 2, 1 (el reloj queda quieto hasta el ¡YA!)
+      if (modo === 'reto' && opts.cuenta && tiempo) this.cuentaReto(pa);
       if (modo === 'arcade' && piso === 1 && !cap) this.mision('piso', 1);
       if (modo === 'diario') this.guardarEnCurso();
       if (tiempo) pa.timer = setInterval(() => this.tic(), 250);
@@ -1577,7 +1629,7 @@
     renderJuego() {
       const pa = this.partida, p = Estado.perfil;
       $('p-juego').classList.toggle('en-guia', !!pa.opts.guia);
-      $('hud-modo').textContent = pa.opts.guia ? 'PRIMERA PARTIDA' : pa.modo === 'diario' ? `DESAFÍO #${pa.numero}` : pa.modo === 'archivo' ? `ARCHIVO #${pa.numero}` : pa.modo === 'arcade' && pa.arcade.cap ? `${T(this.datosCap(pa.arcade.cap).corto || this.datosCap(pa.arcade.cap).n).toUpperCase()} · ${pa.arcade.piso}/${this.datosCap(pa.arcade.cap).pisos}` : pa.modo === 'arcade' ? (pa.jefe ? `JEFE · PISO ${pa.arcade.piso}` : `TORRE · PISO ${pa.arcade.piso}`) : 'PRÁCTICA';
+      $('hud-modo').textContent = pa.opts.guia ? 'PRIMERA PARTIDA' : pa.modo === 'reto' ? (pa.opts.reto ? T('RETO DE {n}', { n: String(pa.opts.reto.nombre || 'Mago').toUpperCase() }) : T('TU MARCA · {n} LETRAS', { n: pa.base.length })) : pa.modo === 'diario' ? `DESAFÍO #${pa.numero}` : pa.modo === 'archivo' ? `ARCHIVO #${pa.numero}` : pa.modo === 'arcade' && pa.arcade.cap ? `${T(this.datosCap(pa.arcade.cap).corto || this.datosCap(pa.arcade.cap).n).toUpperCase()} · ${pa.arcade.piso}/${this.datosCap(pa.arcade.cap).pisos}` : pa.modo === 'arcade' ? (pa.jefe ? `JEFE · PISO ${pa.arcade.piso}` : `TORRE · PISO ${pa.arcade.piso}`) : 'PRÁCTICA';
       $('hud-modo').classList.toggle('jefe', !!pa.jefe);
       $('hud-vidas').innerHTML = pa.arcade ? WWIconos.html('corazon').repeat(pa.arcade.vidas) + WWIconos.html('corazonVacio').repeat(CONFIG.arcade.vidas - pa.arcade.vidas) : '';
       $('hud-tiempo').classList.toggle('infinito', !pa.tiempoTotal);
@@ -1717,7 +1769,7 @@
         const n = $(`poder-${k}-n`);
         let hab = true, txt = '';
         if (k === 'aliados') { const q = this.aliados(pa).filter((x) => !x.usado(pa)).length; b.disabled = !q || pa.terminada; n.innerHTML = q ? String(q) : 'USADO'; continue; }
-        if (pa.modo === 'diario' || pa.modo === 'archivo') { hab = false; txt = '—'; }
+        if (pa.modo === 'diario' || pa.modo === 'archivo' || pa.modo === 'reto') { hab = false; txt = '—'; }
         else if (pa.modo === 'practica') {
           if (k === 'pista' || k === 'ojo') txt = 'LIBRE';
           else { hab = false; txt = '—'; }
@@ -1932,8 +1984,8 @@
         }
       }
 
-      // misiones (lo revelado no cuenta)
-      if (!revelada) {
+      // misiones (lo revelado no cuenta; un reto es una partida aparte: no suma a las misiones)
+      if (!revelada && pa.modo !== 'reto') {
         this.mision('palabra', 1);
         this.mision('puntos', pts);
         if (w.length >= 5) this.mision('larga', 1);
@@ -2017,8 +2069,9 @@
     // ------------------------------------------------------------ poderes
     usarPoder(k) {
       const pa = this.partida, p = Estado.perfil;
-      if (!pa || pa.terminada || pa.modo === 'diario' || pa.modo === 'archivo') return;
+      if (!pa || pa.terminada || pa.modo === 'diario' || pa.modo === 'archivo' || pa.modo === 'reto') return;
       if (k === 'aliados') return this.abrirAliados();
+      pa.conPoderes = true;   // una práctica con poderes no se manda como reto con la misma palabra (no sería pareja)
       if (pa.modo === 'arcade') {
         if (k === 'escudo' && pa.escudo) return;
         pa.usados = pa.usados || {};
@@ -2077,10 +2130,11 @@
       if (pa.congelado) return;
       if (pa.opts.guia) { this.evento('abandono', this.datosPartida(pa)); return this.terminarGuia(true); }
       if (pa.superado) return this.pisoSuperado('subir');
-      const aviso = pa.modo === 'diario' ? 'El reloj sigue corriendo aunque salgas. Podés volver desde el menú si queda tiempo.' : pa.modo === 'archivo' ? 'Si salís, este desafío del archivo no se guarda.' : pa.arcade && pa.arcade.cap ? T('Los pisos que pasaste quedan, pero este cuenta como intento: perdés una vida (si es la última, te la guardo).') : pa.modo === 'arcade' ? 'Tu subida queda guardada, pero este piso cuenta como intento: perdés una vida (si es la última, te la guardo).' : 'La práctica no se guarda.';
+      const aviso = pa.modo === 'reto' ? (pa.opts.reto ? T('Si salís, el reto termina con lo que llevás: se juega una sola vez.') : T('Si salís, no se manda el reto.'))
+        : pa.modo === 'diario' ? 'El reloj sigue corriendo aunque salgas. Podés volver desde el menú si queda tiempo.' : pa.modo === 'archivo' ? 'Si salís, este desafío del archivo no se guarda.' : pa.arcade && pa.arcade.cap ? T('Los pisos que pasaste quedan, pero este cuenta como intento: perdés una vida (si es la última, te la guardo).') : pa.modo === 'arcade' ? 'Tu subida queda guardada, pero este piso cuenta como intento: perdés una vida (si es la última, te la guardo).' : 'La práctica no se guarda.';
       this.modal(`<h3>¿SALIR?</h3><p>${aviso}</p>`, [
         { texto: 'Seguir jugando', clase: 'btn-secundario' },
-        { texto: 'Salir', clase: 'btn-peligro', accion: () => { this.evento('abandono', this.datosPartida(pa)); if (pa.modo === 'practica' || pa.modo === 'archivo') this.abandonarPractica(); else if (pa.modo === 'diario') this.salirDiario(); else this.dejarPiso(pa); } },
+        { texto: 'Salir', clase: 'btn-peligro', accion: () => { this.evento('abandono', this.datosPartida(pa)); if (pa.modo === 'reto' && pa.opts.reto) this.terminar('manual'); else if (pa.modo === 'practica' || pa.modo === 'archivo' || pa.modo === 'reto') this.abandonarPractica(); else if (pa.modo === 'diario') this.salirDiario(); else this.dejarPiso(pa); } },
       ]);
     },
 
@@ -2690,6 +2744,7 @@
         + (q === Infinity ? '' : '<button class="chip-pase" type="button"><i class="sello-pase"></i>∞ con el Pase de Mago</button>');
       const ch = el.querySelector('.chip-pase');
       if (ch) ch.onclick = () => { Audio.click(); this.avisoPase(); };
+      $('practica-retar').classList.toggle('oculto', !this.retoDisponible() || q === 0);
     },
     /** Sin prácticas: el desafío del día, el archivo y la Torre siguen; el Pase da práctica sin límite. */
     avisoPracticas() {
@@ -3033,6 +3088,7 @@
       }
       if (pa.modo === 'arcade') return this.cerrarArcade(pa);
       if (window.WWMetricas) WWMetricas.marcar(WW.claveDia(), CONFIG.version, pa.modo);   // para el tablero ("qué juegan")
+      if (pa.modo === 'reto') return this.terminarReto(pa, motivo);
 
       // --- diario / práctica
       const pct = pa.totalPuntos ? (pa.puntosBase / pa.totalPuntos) * 100 : 0;
@@ -3074,7 +3130,7 @@
       if (nuevos.length) Estado.sumarMonedas(5 * nuevos.length);
       Estado.guardar();
 
-      this.resultadoActual = { modo: pa.modo, opts: pa.opts, base: pa.base, numero: pa.numero, puntos: pa.puntos, encontradas: pa.encontradas, nucleo: pa.nucleo, nEnc: pa.nEnc, extras: pa.extras, total: pa.total, totalPuntos: pa.totalPuntos, pct, rango, xp, monedas, nivel, nuevos, mejorPalabra: pa.mejorPalabra, combo: pa.mejorCombo, derivables: pa.derivables, motivo };
+      this.resultadoActual = { modo: pa.modo, opts: pa.opts, base: pa.base, numero: pa.numero, puntos: pa.puntos, encontradas: pa.encontradas, nucleo: pa.nucleo, nEnc: pa.nEnc, extras: pa.extras, total: pa.total, totalPuntos: pa.totalPuntos, pct, rango, xp, monedas, nivel, nuevos, mejorPalabra: pa.mejorPalabra, combo: pa.mejorCombo, derivables: pa.derivables, motivo, conPoderes: !!pa.conPoderes };
       this.mostrarResultado(this.resultadoActual);
     },
 
@@ -3110,7 +3166,7 @@
       const p = Estado.perfil;
       this.prepararTarjeta(r);
       const esArcade = r.modo === 'arcade';
-      $('res-titulo').textContent = esArcade ? (r.esRecord ? '¡NUEVO RÉCORD!' : 'FIN DE LA SUBIDA') : r.motivo === 'completo' ? '¡TODAS!' : r.modo === 'diario' ? `DESAFÍO #${r.numero}` : r.modo === 'archivo' ? `ARCHIVO #${r.numero}` : 'PRÁCTICA';
+      $('res-titulo').textContent = esArcade ? (r.esRecord ? '¡NUEVO RÉCORD!' : 'FIN DE LA SUBIDA') : r.modo === 'reto' ? T('TU MARCA') : r.motivo === 'completo' ? '¡TODAS!' : r.modo === 'diario' ? `DESAFÍO #${r.numero}` : r.modo === 'archivo' ? `ARCHIVO #${r.numero}` : 'PRÁCTICA';
       if (esArcade) $('res-rango-icono').innerHTML = WWIconos.html('torre'); else $('res-rango-icono').textContent = r.rango.icono;
       { const mr = this.magos.resultado, bien = r.motivo === 'completo' || r.esRecord || (esArcade ? r.piso >= 3 : (r.pct || 0) >= 35);
         mr.setPaleta(p.sombrero); mr.setNivel(p.nivel);
@@ -3132,7 +3188,9 @@
         const d = document.createElement('div'); d.className = 'res-logro';
         d.innerHTML = `<span>${iconoLogro(l)}</span><div><b>${l.nombre}</b><small>${l.desc}</small></div>`; lg.appendChild(d);
       }
-      $('btn-compartir').classList.toggle('oculto', r.modo === 'practica' || r.modo === 'archivo');
+      $('btn-compartir').classList.toggle('oculto', r.modo === 'practica' || r.modo === 'archivo' || r.modo === 'reto');
+      this.pintarBotonRetar(r);
+      $('btn-otra').classList.toggle('oculto', r.modo === 'reto');
       $('btn-otra').innerHTML = esArcade ? WWIconos.html('repetir') + ' Otra subida' : r.modo === 'practica' ? WWIconos.html('repetir') + ' Otra palabra' : r.modo === 'archivo' ? WWIconos.html('calendario') + ' Otro del archivo' : WWIconos.html('calendario') + ' Mañana hay más';
       $('btn-otra').disabled = r.modo === 'diario';
       this.renderResPalabras(r);
@@ -3298,7 +3356,7 @@
     /** Se arma apenas aparece el resultado: al tocar Compartir la imagen ya está (iOS exige compartir enseguida del toque). */
     prepararTarjeta(r) {
       this._tarjeta = null;
-      if (!window.WWTarjeta || r.modo === 'practica') return;
+      if (!window.WWTarjeta || r.modo === 'practica' || r.modo === 'reto') return;
       const pedido = { r, blob: null };
       this._tarjeta = pedido;
       WWTarjeta.crear(this.datosTarjeta(r)).then((b) => { pedido.blob = b; }).catch(() => {});
@@ -3318,6 +3376,498 @@
       const mostrar = () => this.modal(`<h3>TU RESULTADO</h3><pre style="text-align:left;white-space:pre-wrap">${esc(texto)}</pre>`, [{ texto: 'Cerrar', clase: 'btn-secundario' }]);
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(texto).then(ok, mostrar);
       else mostrar();
+    },
+
+    // ============================================================ retos (rama retos, sin publicar; docs/RETOS.md)
+    // Diseño elegido en lab/reta-amigo.html. Un reto es tu marca (una palabra nueva, 3 minutos, sin poderes) que otro
+    // juega una sola vez. No suma al ranking, a la racha ni a las misiones; da XP y monedas como una práctica.
+
+    retoDisponible() { return !!(window.WWRetos && WWRetos.activo() && Estado.perfil); },
+
+    /** Lo que se guarda de la marca para crear el reto. */
+    marcaDe(r, origen) {
+      return { base: r.base, puntos: r.puntos, palabras: r.encontradas.length, mejor: r.mejorPalabra || '', encontradas: r.encontradas.slice(0, 300), origen };
+    },
+
+    /** El botón del resultado: partidas de 3 minutos (práctica con reloj, archivo), el desafío ("otra palabra") y la marca. */
+    pintarBotonRetar(r) {
+      const b = $('btn-retar');
+      let txt = null;
+      if (this.retoDisponible() && !(r.opts && (r.opts.tutorial || r.opts.guia))) {
+        if (r.modo === 'reto') txt = r.opts.reto ? null : 'Retar con esta marca';
+        else if (r.modo === 'diario' || (r.modo === 'practica' && r.opts.reloj && r.conPoderes)) txt = 'Retá con otra palabra';
+        else if ((r.modo === 'practica' && r.opts.reloj) || r.modo === 'archivo') txt = 'Retá a un amigo';
+      }
+      b.classList.toggle('oculto', !txt);
+      if (txt) $('btn-retar-txt').textContent = T(txt);
+    },
+    retarDesdeResultado() {
+      const r = this.resultadoActual;
+      if (!r) return;
+      if (r.modo === 'reto' && this._marca && this._marca.base === r.base) return this.abrirRetar({ entrada: 'resultado', pest: 'link', marca: this._marca });
+      if (r.modo === 'diario' || r.conPoderes) return this.abrirRetar({ entrada: r.modo === 'diario' ? 'diario' : 'resultado', pest: 'amigos', aviso: r.modo === 'diario', largo: Math.min(9, Math.max(7, r.base.length)) });
+      this._marca = this.marcaDe(r, r.modo === 'archivo' ? 'archivo' : 'practica');
+      this.abrirRetar({ entrada: 'resultado', pest: 'link', marca: this._marca });
+    },
+
+    /**
+     * La hoja única "Retá a un amigo" (lab/reta-amigo.html, parte 2): Compartir link | Mis amigos.
+     * o: {entrada, pest: 'link' | 'amigos', marca (la partida ya jugada) | largo (para jugarla), para: [{amigo, nombre}], aviso}
+     */
+    abrirRetar(o) {
+      if (!this.retoDisponible()) return this.toast(esc(T('Los retos necesitan internet.')));
+      o = Object.assign({ pest: 'amigos', largo: 7 }, o);
+      const clave = this.claveNube(), m = o.marca;
+      const sel = new Map((o.para || []).map((a) => [a.amigo, a.nombre]));
+      let pest = o.pest, largo = o.largo;
+      const cab = m ? `<div class="hr-marca">${esc(T('Tu marca: {p} · {n} letras · 3 minutos', { p: m.puntos, n: m.base.length }))}</div>`
+        : `<p class="hr-ayuda">${esc(T('Elegís a quién; después jugás vos 3 minutos y esa es la marca.'))}</p>`
+          + `<div class="hr-largos">${[7, 8, 9].map((n) => `<button class="hr-largo" data-l="${n}" aria-pressed="${n === largo}"><b>${n}</b> <small>${esc(T('letras'))}</small></button>`).join('')}</div>`;
+      this.modal(`<h3>${esc(T('RETÁ A UN AMIGO'))}</h3>
+        ${o.aviso ? `<p class="hr-aviso">${esc(T('La de hoy no se puede mandar: le arruinarías el desafío. Jugá una nueva y esa es la marca.'))}</p>` : ''}
+        ${cab}
+        <div class="hr-tabs" role="tablist"><button class="hr-tab" data-p="link" role="tab">${WWIconos.html('compartir')} <span>${esc(T('Compartir link'))}</span></button><button class="hr-tab" data-p="amigos" role="tab">${WWIconos.html('amigos')} <span>${esc(T('Mis amigos'))}</span></button></div>
+        <div class="hr-cuerpo" id="hr-cuerpo"></div>`,
+      [{ texto: 'Ahora no', clase: 'btn-secundario', atras: true, accion: () => this.cerrarHoja(m) }], { cerrar: () => this.cerrarHoja(m) });
+      const caja = $('modal-caja');
+      caja.classList.add('hoja-retar');
+      caja.querySelectorAll('.hr-largo').forEach((b) => b.addEventListener('click', () => {
+        Audio.click(); largo = Number(b.dataset.l);
+        caja.querySelectorAll('.hr-largo').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      }));
+      const pintar = () => {
+        caja.querySelectorAll('.hr-tab').forEach((t) => { t.classList.toggle('activa', t.dataset.p === pest); t.setAttribute('aria-selected', String(t.dataset.p === pest)); });
+        if (pest === 'link') this.hojaLink(o, m, () => largo); else this.hojaAmigos(o, m, sel, () => largo, clave);
+      };
+      caja.querySelectorAll('.hr-tab').forEach((t) => t.addEventListener('click', () => { if (t.dataset.p === pest) return; Audio.click(); pest = t.dataset.p; pintar(); }));
+      pintar();
+    },
+    /** Al cerrar la hoja: un reto que se creó para el link y no se compartió ni se mandó, se borra. */
+    cerrarHoja(m) {
+      if (m && m.codigo && !m.compartido && !m.mandado) { WWRetos.cancelar(this.claveNube(), m.codigo); m.codigo = null; }
+    },
+    /** El reto de esta marca, creado una sola vez (mismo código para el link y para los amigos). */
+    async codigoMarca(m, destinos) {
+      if (m.codigo) return { estado: 'ok', codigo: m.codigo };
+      if (m.creando) return m.creando;
+      const p = Estado.perfil;
+      m.creando = WWRetos.crear(this.claveNube(), p.nombre, { idioma: IDIOMA_DATOS, palabra: m.base, puntos: m.puntos, palabras: m.palabras, mejor: m.mejor, encontradas: m.encontradas,
+        origen: m.origen, traje: p.sombrero, nivel: p.nivel, destinos });
+      const r = await m.creando; m.creando = null;
+      if (r.estado === 'ok') { m.codigo = r.codigo; if (destinos && destinos.length) m.mandado = true; }
+      return r;
+    },
+    textoReto(m) {
+      return T('🧙 Te reto en Word Wizard: hice {p} con {n} letras en 3 minutos. ¿Me ganás?', { p: m.puntos, n: m.base.length });
+    },
+    hojaLink(o, m, largo) {
+      const c = $('hr-cuerpo');
+      if (!m) {
+        c.innerHTML = `<p class="hr-nota">${esc(T('Sirve para cualquiera, tenga o no el juego. Si no lo tiene, lo juega en la web.'))}</p>
+          <button class="btn btn-primario hr-accion" id="hr-jugar-link">${esc(T('Jugar y después compartir'))}</button>`;
+        $('hr-jugar-link').addEventListener('click', () => { Audio.click(); $('modal').classList.add('oculto'); this.jugarMarca({ largo: largo(), entrada: o.entrada, despues: 'link' }); });
+        return;
+      }
+      c.innerHTML = `<div class="hr-wa" data-no-t><p>${esc(this.textoReto(m))}</p><small id="hr-link">${esc(T('Armando el link…'))}</small></div>
+        <button class="btn btn-primario hr-accion hr-wa-btn" id="hr-wa" disabled>${esc(T('Mandar por WhatsApp'))}</button>
+        <div class="hr-dos"><button class="btn btn-secundario" id="hr-otra" disabled>${esc(T('Otra app'))}</button><button class="btn btn-secundario" id="hr-copiar" disabled>${esc(T('Copiar link'))}</button></div>
+        <p class="hr-nota">${esc(T('Sirve para cualquiera, tenga o no el juego. Si no lo tiene, lo juega en la web.'))}</p>`;
+      // el reto se crea apenas se ve el link: así compartir queda dentro del toque (Safari no deja abrir nada después de esperar)
+      this.codigoMarca(m).then((r) => {
+        if (!$('hr-link')) return;
+        if (r.estado !== 'ok') { $('hr-link').textContent = T(r.estado === 'espera' ? 'Ya mandaste 10 retos hoy. Mañana hay más.' : 'Sin conexión. Probá de nuevo en un rato.'); return; }
+        $('hr-link').textContent = WWRetos.link(r.codigo);
+        ['hr-wa', 'hr-otra', 'hr-copiar'].forEach((id) => { $(id).disabled = false; });
+      });
+      const texto = () => this.textoReto(m) + '\n' + WWRetos.link(m.codigo);
+      const listo = () => { if (!m.compartido) this.evento('reto_creo', { dato: 'link', modo: m.origen }); m.compartido = true; };
+      $('hr-wa').addEventListener('click', () => { Audio.click(); listo(); window.open('https://wa.me/?text=' + encodeURIComponent(texto()), '_blank'); });
+      $('hr-otra').addEventListener('click', () => {
+        Audio.click();
+        if (navigator.share && !window.WW_ARTIFACT) navigator.share({ title: 'Word Wizard', text: this.textoReto(m), url: WWRetos.link(m.codigo) }).then(listo).catch(() => {});
+        else { this.copiar(texto()); listo(); }
+      });
+      $('hr-copiar').addEventListener('click', () => { Audio.click(); this.copiar(texto()); listo(); });
+    },
+    hojaAmigos(o, m, sel, largo, clave) {
+      const c = $('hr-cuerpo');
+      c.innerHTML = `<input class="modal-input hr-buscar oculto" id="hr-buscar" type="search" placeholder="${esc(T('Buscar'))}" autocomplete="off" spellcheck="false">
+        <div class="hr-lista" id="hr-lista" data-no-t><div class="rank-vacio">${esc(T('Cargando…'))}</div></div>
+        <button class="btn btn-primario hr-accion" id="hr-retar" disabled>${esc(T('Elegí a quién'))}</button>
+        <p class="hr-nota">${esc(T('Les llega adentro del juego, con un cartelito. Hasta 5 a la vez.'))}</p>`;
+      const boton = () => {
+        const b = $('hr-retar'); if (!b) return;
+        const n = sel.size, nom = [...sel.values()];
+        b.disabled = !n;
+        const t = !n ? T('Elegí a quién') : n === 1 ? T('Retar a {n}', { n: nom[0] }) : T('Retar a {n} amigos', { n });
+        b.textContent = !m && n ? t + T(' y jugar') : t;
+      };
+      const pintarLista = (lista) => {
+        const cont = $('hr-lista'); if (!cont) return;
+        if (lista === null) { cont.innerHTML = `<div class="rank-vacio">${esc(T('Sin conexión. Los amigos necesitan internet.'))}</div>`; return; }
+        if (!lista.length) { cont.innerHTML = `<div class="rank-vacio">${esc(T('Todavía no tenés amigos acá. Mandales el link: sirve para cualquiera.'))}</div>`; return; }
+        const q = WW.normalizar(($('hr-buscar') || {}).value || '');
+        $('hr-buscar').classList.toggle('oculto', lista.length <= 6);
+        cont.innerHTML = lista.filter((a) => !q || WW.normalizar(a.nombre).includes(q)).map((a) => `<button class="hr-amigo" data-id="${esc(a.amigo)}" aria-pressed="${sel.has(a.amigo)}"><span>${esc(a.nombre)}</span><i class="hr-check"></i></button>`).join('')
+          || `<div class="rank-vacio">${esc(T('Nadie con ese nombre.'))}</div>`;
+        cont.querySelectorAll('.hr-amigo').forEach((b) => b.addEventListener('click', () => {
+          Audio.click();
+          const id = b.dataset.id, a = lista.find((x) => x.amigo === id);
+          if (sel.has(id)) sel.delete(id);
+          else if (sel.size >= 5) return this.toast(esc(T('Hasta 5 a la vez.')));
+          else sel.set(id, a.nombre);
+          b.setAttribute('aria-pressed', String(sel.has(id)));
+          boton();
+        }));
+      };
+      boton();
+      WWAmigos.lista(clave).then((lista) => {
+        pintarLista(lista);
+        const bu = $('hr-buscar');
+        if (lista && bu) bu.addEventListener('input', () => pintarLista(lista));
+      });
+      $('hr-retar').addEventListener('click', async () => {
+        Audio.click();
+        const ids = [...sel.keys()], nombres = [...sel.values()];
+        if (!ids.length) return;
+        if (!m) { $('modal').classList.add('oculto'); return this.jugarMarca({ largo: largo(), entrada: o.entrada, destinos: ids, nombres }); }
+        $('hr-retar').disabled = true;
+        const r = m.codigo ? await WWRetos.mandar(clave, m.codigo, ids) : await this.codigoMarca(m, ids);
+        if (r.estado === 'ok') { m.mandado = true; this.evento('reto_creo', { dato: 'amigos', modo: m.origen, palabras: ids.length }); return this.retoMandado(m); }
+        boton();
+        this.toast(esc(T(r.estado === 'espera' ? 'Ya mandaste 10 retos hoy. Mañana hay más.' : r.estado === 'vencido' ? 'Ese reto ya venció.' : 'Sin conexión. Probá de nuevo en un rato.')));
+      });
+    },
+    retoMandado(m) {
+      this.modal(`<h3>${esc(T('¡RETO MANDADO!'))}</h3><div class="modal-silabo" data-pose="happy"></div>
+        <p>${esc(T('Tu marca: {p}. Les llega adentro del juego a los que elegiste. Te avisamos cuando jueguen (vence en 7 días).', { p: m.puntos }))}</p>`, [
+        { texto: T('Retar a alguien más con esta'), clase: 'btn-secundario', accion: () => this.abrirRetar({ entrada: 'mandado', pest: 'amigos', marca: m }) },
+        { texto: 'Listo', clase: 'btn-primario' },
+      ]);
+    },
+
+    /** Tu marca: una palabra nueva de 3 minutos, sin poderes. Si ya elegiste a quién, al terminar les llega. */
+    jugarMarca(o) {
+      this._marca = null;
+      this.nuevaPartida('reto', { marca: true, largo: o.largo || 7, entrada: o.entrada, destinos: o.destinos || null, nombres: o.nombres || null, despues: o.despues || null, cuenta: true });
+    },
+    /** 3, 2, 1, ¡YA!: el reloj y las letras quedan quietos hasta el final de la cuenta. */
+    cuentaReto(pa) {
+      const resto = pa.deadline - Date.now();
+      pa.congelado = true;
+      const d = document.createElement('div'); d.className = 'reto-cuenta'; $('p-juego').appendChild(d);
+      [3, 2, 1, 0].forEach((n, i) => setTimeout(() => {
+        if (this.partida !== pa || pa.terminada) return d.remove();
+        d.textContent = n ? String(n) : T('¡YA!');
+        d.classList.remove('pum'); void d.offsetWidth; d.classList.add('pum');
+        if (n) Audio.tick(); else Audio.click();
+        if (!n) {
+          pa.congelado = false; pa.deadline = Date.now() + resto; pa.inicio = Date.now();
+          setTimeout(() => d.remove(), 600);
+        }
+      }, i * 800));
+    },
+
+    /** Fin de una partida de reto: la marca (crear y mandar) o la jugada de alguien (el versus). */
+    terminarReto(pa, motivo) {
+      const p = Estado.perfil;
+      const xp = Math.round(pa.puntos * 0.5), monedas = Math.floor(pa.encontradas.length / 3);
+      p.stats.partidas += 1;
+      Estado.sumarXp(xp);
+      const nivel = { antes: this.nivelSesion || p.nivel, despues: p.nivel, subio: p.nivel > (this.nivelSesion || p.nivel) };
+      Estado.sumarMonedas(monedas);
+      Estado.guardar();
+      const pct = pa.totalPuntos ? (pa.puntosBase / pa.totalPuntos) * 100 : 0;
+      const r = this.resultadoActual = { modo: 'reto', opts: pa.opts, base: pa.base, puntos: pa.puntos, encontradas: pa.encontradas, nucleo: pa.nucleo, nEnc: pa.nEnc, extras: pa.extras, total: pa.total, totalPuntos: pa.totalPuntos,
+        pct, rango: WW.rangoPorPct(pct), xp, monedas, nivel, nuevos: [], mejorPalabra: pa.mejorPalabra, combo: pa.mejorCombo, derivables: pa.derivables, motivo };
+      const clave = this.claveNube();
+      if (pa.opts.reto) {
+        const rt = pa.opts.reto, mio = { puntos: pa.puntos, palabras: pa.encontradas.length, mejor: pa.mejorPalabra || '', encontradas: pa.encontradas.slice(0, 300) };
+        this.mostrarVersus(Object.assign({}, rt, { cargando: true, palabra: pa.base, mio }));
+        WWRetos.terminar(clave, rt.codigo, mio).then((v) => {
+          if (this.pantalla !== 'p-reto' || this.resultadoActual !== r) return;
+          if (v.estado === 'jugado') this.mostrarVersus(Object.assign({}, rt, v));
+          else this.mostrarVersus(Object.assign({}, rt, { palabra: pa.base, mio, sinDatos: v.estado }));
+          const g = v.estado === 'jugado' ? Math.sign(v.mio.puntos - v.suyo.puntos) : Math.sign(mio.puntos - rt.puntos);
+          this.evento('reto_jugo', { dato: g > 0 ? 'gano' : g < 0 ? 'perdio' : 'empate', modo: rt.nuevo ? 'nuevo' : 'juega', palabras: pa.encontradas.length });
+        });
+        return;
+      }
+      // la marca
+      const m = this._marca = this.marcaDe(r, 'nueva');
+      this.mostrarResultado(r);
+      if (pa.opts.destinos && pa.opts.destinos.length) {
+        this.codigoMarca(m, pa.opts.destinos).then((x) => {
+          if (x.estado === 'ok') { this.evento('reto_creo', { dato: 'amigos', modo: 'nueva', palabras: pa.opts.destinos.length }); return this.retoMandado(m); }
+          this.toast(esc(T(x.estado === 'espera' ? 'Ya mandaste 10 retos hoy. Mañana hay más.' : 'Sin conexión. Probá de nuevo en un rato.')));
+        });
+      } else setTimeout(() => { if (this.resultadoActual === r) this.abrirRetar({ entrada: pa.opts.entrada, pest: 'link', marca: m }); }, 700);
+    },
+
+    /**
+     * El versus (lab/reta-amigo.html, resultado A): los dos Silabos, los puntos, quién ganó, la mejor palabra de cada uno
+     * y cuántas encontró el otro que vos no. v: lo de reto_ver / reto_terminar (nombre, traje, nivel, largo, palabra, mio, suyo).
+     * opc.creador: lo ve el que retó (cuando otro jugó su reto).
+     */
+    mostrarVersus(v, opc) {
+      opc = opc || {};
+      const p = Estado.perfil, nombre = v.nombre || T('Alguien');
+      const mio = opc.creador ? v.suyo : v.mio, suyo = opc.creador ? v.mio : (v.suyo || { puntos: v.puntos });
+      const dif = (mio.puntos || 0) - (suyo.puntos || 0);
+      $('rv-titulo').textContent = opc.creador ? T('{n} JUGÓ TU RETO', { n: nombre.toUpperCase() }) : T('RETO DE {n} · {l} LETRAS', { n: nombre.toUpperCase(), l: v.largo || (v.palabra || '').length });
+      const lado = (cl, quien, pts, gana) => `<div class="rv-lado ${cl}${gana ? ' gana' : ''}"><span class="rv-corona">${gana ? WWIconos.html('trofeo') : ''}</span><div class="rv-mago"></div><b class="rv-pts">${pts}</b><span class="rv-nombre" data-no-t>${esc(quien)}</span></div>`;
+      $('rv-vs').innerHTML = lado('rv-otro', nombre, suyo.puntos, dif < 0 && !v.cargando) + '<span class="rv-y">VS</span>' + lado('rv-yo', p.nombre, mio.puntos, dif > 0 && !v.cargando);
+      const magos = $('rv-vs').querySelectorAll('.rv-mago');
+      new Magos.Mago(magos[0], { paleta: (opc.creador ? null : v.traje) || 'turquesa', etapa: Magos.etapaPorNivel(v.nivel || 1) });
+      new Magos.Mago(magos[1], { paleta: p.sombrero, etapa: Magos.etapaPorNivel(p.nivel) });
+      const ve = $('rv-veredicto');
+      if (v.cargando) ve.innerHTML = `<small>${esc(T('Mirando el resultado…'))}</small>`;
+      else if (dif > 0) ve.innerHTML = `<b>${esc(T('¡LE GANASTE A {n}!', { n: nombre.toUpperCase() }))}</b><small>${esc(T('por {d} puntos', { d: dif }))}</small>`;
+      else if (dif < 0) ve.innerHTML = `<b>${esc(T('{n} TE GANÓ', { n: nombre.toUpperCase() }))}</b><small>${esc(T(-dif <= Math.max(10, (suyo.puntos || 0) * 0.15) ? 'por {d} puntos. ¡Casi!' : 'por {d} puntos. ¡Pedile la revancha!', { d: -dif }))}</small>`;
+      else ve.innerHTML = `<b>${esc(T('¡EMPATE!'))}</b><small>${esc(T('Mismos puntos. Hace falta una revancha.'))}</small>`;
+      ve.classList.toggle('bien', dif > 0 && !v.cargando);
+      let det = '';
+      if (v.sinDatos) det = esc(T(v.sinDatos === 'tarde' ? 'Se cortó la conexión y llegó tarde: este reto no cuenta.' : 'Sin conexión: tu resultado se manda solo cuando vuelva la señal.'));
+      else if (!v.cargando && suyo.encontradas) {
+        const mias = new Set(mio.encontradas || []), faltan = suyo.encontradas.filter((w) => !mias.has(w)).length;
+        det = esc(T('Su mejor palabra: {a} · La tuya: {b}.', { a: this.ver(suyo.mejor || '—').toUpperCase(), b: this.ver(mio.mejor || '—').toUpperCase() }))
+          + (faltan ? ' ' + esc(T(faltan === 1 ? 'Encontró 1 que vos no.' : 'Encontró {n} que vos no.', { n: faltan })) : '');
+      }
+      $('rv-detalle').innerHTML = det;
+      const ab = $('rv-abajo'), nuevo = !opc.creador && v.nuevo;
+      const bot = [];
+      if (!v.cargando) {
+        if (nuevo) {
+          if (p.nombreAuto) bot.push(`<div class="rv-nombre-caja"><small>${esc(T(dif > 0 ? 'Así {n} sabe quién le ganó' : 'Así {n} sabe quién jugó su reto', { n: nombre }))}</small><div class="rv-fila"><input class="modal-input" id="rv-nombre" maxlength="16" placeholder="${esc(T('Tu nombre de mago'))}" autocomplete="off" autocapitalize="words" spellcheck="false"><button class="btn btn-primario" id="rv-nombre-ok">${esc(T('Listo'))}</button></div></div>`);
+          bot.push(`<button class="btn btn-primario" id="rv-diario">${WWIconos.html('calendario')} ${esc(T('Jugar el desafío de hoy'))}</button>`);
+          if (!v.amigo && v.codigo) bot.push(`<button class="btn btn-secundario" id="rv-sumar">${WWIconos.html('amigos')} ${esc(T('Sumar a {n}', { n: nombre }))}</button>`);
+          if (this.modoInstalar()) bot.push(`<button class="btn btn-secundario" id="rv-instalar">${WWIconos.html('instalar')} ${esc(T('Instalar'))}</button>`);
+        } else {
+          bot.push(`<button class="btn btn-primario" id="rv-revancha">${WWIconos.html('repetir')} ${esc(T(!opc.creador && dif > 0 ? 'Retalo vos ahora' : 'Pedir revancha'))}</button>`);
+          if (!opc.creador && !v.amigo && v.codigo) bot.push(`<button class="btn btn-secundario" id="rv-sumar">${WWIconos.html('amigos')} ${esc(T('Sumar a {n}', { n: nombre }))}</button>`);
+          if (!opc.creador) bot.push(`<button class="btn btn-secundario" id="rv-compartir">${WWIconos.html('compartir')} ${esc(T('Compartir'))}</button>`);
+        }
+        if (v.palabra && !opc.creador) bot.push(`<button class="btn btn-secundario" id="rv-ver">${esc(T('Ver palabras'))}</button>`);
+        bot.push(`<button class="btn btn-secundario" id="rv-inicio">${WWIconos.html('casa')} ${esc(T('Inicio'))}</button>`);
+      }
+      ab.innerHTML = bot.join('');
+      $('rv-palabras').classList.add('oculto');
+      const on = (id, f) => { const e = $(id); if (e) e.addEventListener('click', () => { Audio.click(); f(e); }); };
+      on('rv-inicio', () => this.irMenu());
+      on('rv-diario', () => this.jugarDiario());
+      on('rv-instalar', () => this.instalar());
+      on('rv-ver', (e) => {
+        const w = $('rv-palabras');
+        w.innerHTML = this.htmlPalabras({ base: v.palabra, encontradas: mio.encontradas || [] });
+        w.classList.remove('oculto'); e.classList.add('oculto');
+      });
+      on('rv-compartir', () => {
+        const t = T('Jugué el reto de {n} en Word Wizard: {a} a {b}.', { n: nombre, a: mio.puntos, b: suyo.puntos });
+        if (navigator.share && !window.WW_ARTIFACT) navigator.share({ title: 'Word Wizard', text: t, url: 'https://wordwizard.capralabsgames.com/' }).catch(() => {});
+        else this.copiar(t + '\nhttps://wordwizard.capralabsgames.com/');
+      });
+      on('rv-revancha', () => {
+        this.evento('reto_revancha', { dato: opc.creador ? 'creador' : dif > 0 ? 'gano' : 'perdio' });
+        // con otra palabra; si es amigo, ya queda elegido (si no, por link)
+        const otro = opc.creador ? v.jugador : v.de;
+        const amigos = (window.WWAmigos && WWAmigos.listaGuardada(this.claveNube())) || [];
+        const a = otro && amigos.find((x) => x.amigo === otro);
+        this.abrirRetar({ entrada: 'revancha', pest: a ? 'amigos' : 'link', para: a ? [a] : [], largo: Math.min(9, Math.max(7, v.largo || 7)) });
+      });
+      on('rv-sumar', async (e) => {
+        e.disabled = true;
+        const r = await WWRetos.sumarAmigo(this.claveNube(), p.nombre, v.codigo);
+        if (r.estado === 'pedida' || r.estado === 'ok') this.evento('reto_sumo_amigo', { dato: r.estado });
+        e.textContent = ({ pedida: T('Le mandaste una solicitud a {n}', { n: nombre }), ya_pedida: T('Ya le mandaste una solicitud a {n}', { n: nombre }), ok: T('Ahora sos amigo de {n}', { n: nombre }), ya: T('Ya sos amigo de {n}', { n: nombre }),
+          lleno: T('Uno de los dos ya tiene 200 amigos.'), red: T('Sin conexión'), espera: T('Muchos intentos seguidos') })[r.estado] || T('No se pudo. Probá de nuevo en un rato.');
+        if (r.estado === 'red' || r.estado === 'espera') e.disabled = false;
+      });
+      on('rv-nombre-ok', () => {
+        const val = ($('rv-nombre').value || '').trim();
+        if (!val) return;
+        if (!Estado.renombrar(val)) return this.toast(esc(T('Ese nombre no sirve')));
+        p.nombreAuto = false; Estado.guardar();
+        const clave = this.claveNube();
+        if (Ranking.activo()) Ranking.sesion(clave).then((s) => s && Ranking.asegurarNombre(clave, s, p.nombre)).catch(() => {});
+        $('rv-nombre').closest('.rv-nombre-caja').innerHTML = `<small>${esc(T('Listo, sos {a}. {n} ya lo ve.', { a: p.nombre, n: nombre }))}</small>`;
+        $('rv-vs').querySelector('.rv-yo .rv-nombre').textContent = p.nombre;
+        this.metrica('nombre_propio');
+      });
+      if (this.pantalla !== 'p-reto') this.mostrar('p-reto');
+      if (!v.cargando && dif > 0 && !opc.creador) { Audio.rango(); setTimeout(() => this.confeti(60), 300); }
+    },
+
+    // ------------------------------------------------------------ recibir un reto
+    /** Con ?reto= y un mago ya hecho (o ninguno), se entra directo: sin pasar por el título. */
+    entrarPorReto() {
+      if (!window.WWRetos || !WWRetos.pendiente()) return false;
+      const nombres = Object.keys(Estado.todos());
+      if (nombres.length > 1) return false;   // dispositivo viejo con varios magos: primero elige (y el reto se abre al entrar)
+      if (nombres.length === 1) { this.entrar(nombres[0]); return true; }
+      // nuevo: un mago con nombre del bosque; el nombre lo elige al final, en el versus. En lugar de la partida guiada, "cómo se juega".
+      this._retoNuevo = true;
+      const n = this.nombreAuto();
+      const p = Estado.crear(n);
+      if (!p) return false;
+      p.nombreAuto = true; p.tutorial = true; Estado.guardar();
+      this.entrar(n);
+      return true;
+    },
+    async usarRetoPendiente() {
+      const cod = WWRetos.pendiente(), nuevo = !!this._retoNuevo;
+      if (!cod || !Estado.perfil) return;
+      if (!WWRetos.activo()) { WWRetos.olvidarPendiente(); return this.toast(esc(T('Los retos necesitan internet.'))); }
+      const v = await WWRetos.ver(this.claveNube(), Estado.perfil.nombre, cod);
+      if (v.estado === 'red' || v.estado === 'espera') return this.toast(`<div>${WWIconos.html('amigos')} <b>${esc(T(v.estado === 'red' ? 'Sin conexión' : 'Muchos intentos seguidos'))}</b><br><small>${esc(T('El reto se abre cuando vuelvas.'))}</small></div>`);
+      // en otro idioma: se cambia (y el reto se abre al volver a cargar)
+      if (v.idioma && v.idioma !== IDIOMA_DATOS && (v.estado === 'ok' || v.estado === 'en_curso')) {
+        const nom = { es: 'español', en: 'English', pt: 'português' }[v.idioma];
+        return this.modal(`<h3>${esc(T('{n} TE RETA', { n: (v.nombre || 'Mago').toUpperCase() }))}</h3><p>${esc(T('Este reto es en {i}. ¿Cambiamos el idioma para jugarlo?', { i: nom }))}</p>`, [
+          { texto: 'Ahora no', clase: 'btn-secundario', accion: () => WWRetos.olvidarPendiente() },
+          { texto: T('Cambiar a {i}', { i: nom }), clase: 'btn-primario', accion: () => WWI18n.cambiar(v.idioma) },
+        ]);
+      }
+      WWRetos.olvidarPendiente();
+      const malo = { invalido: ['ESE RETO NO EXISTE', 'Puede que lo hayan borrado o que el link esté incompleto.'], vencido: ['ESTE RETO VENCIÓ', 'Los retos duran 7 días.'],
+        lleno: ['RETO COMPLETO', 'Ya lo jugaron 30 magos: es el máximo.'], propio: ['ES TU RETO', 'Mandáselo a tus amigos: te avisamos cuando lo jueguen.'] }[v.estado];
+      if (malo) {
+        return this.modal(`<h3>${esc(T(malo[0]))}</h3><div class="modal-silabo" data-pose="${v.estado === 'propio' ? 'happy' : 'sad'}"></div><p>${esc(T(malo[1]))}</p>`,
+          (nuevo ? [] : [{ texto: 'Cerrar', clase: 'btn-secundario' }]).concat([{ texto: T('Jugar el desafío de hoy'), clase: 'btn-primario', accion: () => this.jugarDiario() }]));
+      }
+      if (v.estado === 'jugado') return this.mostrarVersus(Object.assign({ codigo: cod }, v));
+      this.evento('reto_abrio', { dato: nuevo ? 'nuevo' : 'juega' });
+      this.cartaReto(Object.assign({ codigo: cod, nuevo }, v), { nuevo, enCurso: v.estado === 'en_curso' });
+    },
+    /** El cartel "OWEN TE RETA" (lab/reta-amigo.html, A): su Silabo con su traje, su marca, las fichas tapadas y ¡Acepto! */
+    cartaReto(v, opc) {
+      opc = opc || {};
+      const nombre = v.nombre || 'Mago', largo = v.largo || 7;
+      const dias = Math.max(1, Math.ceil((new Date(v.vence) - Date.now()) / 864e5));
+      const chips = [T('Sin poderes'), T('Una sola vez'), T('No cuenta para el ranking')].concat(opc.entrega ? [T(dias === 1 ? 'Vence mañana' : 'Vence en {n} días', { n: dias })] : []);
+      this.modal(`<h3 class="rc-titulo">${esc(T('{n} TE RETA', { n: nombre.toUpperCase() }))}</h3>
+        <div class="modal-silabo" data-pose="happy" data-paleta="${esc(v.traje || 'turquesa')}" data-nivel="${Number(v.nivel) || 1}"></div>
+        <div class="rc-marca"><b>${Number(v.puntos) || 0}</b> <small>${esc(T('puntos'))}</small></div>
+        <p>${esc(T('Con estas {n} letras y en 3 minutos. ¿Le ganás?', { n: largo }))}</p>
+        <div class="rc-fichas" aria-hidden="true">${'<i></i>'.repeat(largo)}</div>
+        ${opc.nuevo ? `<p class="rc-nuevo">${esc(T('Word Wizard es un juego de palabras: con estas letras armás todas las que puedas. Se juega acá, sin instalar nada.'))}</p>` : `<div class="rc-chips">${chips.map((c) => `<span>${esc(c)}</span>`).join('')}</div>`}`,
+      [
+        { texto: T(opc.entrega ? 'Más tarde (queda en Amigos)' : 'Ahora no'), clase: 'btn-secundario', atras: true, accion: () => { if (opc.nuevo) this.jugarDiario(); } },
+        { texto: T(opc.enCurso ? 'Seguir el reto' : '¡Acepto!'), clase: 'btn-primario', accion: () => { Audio.despertar(); if (opc.nuevo && !opc.enCurso) this.comoSeJuega(v); else this.aceptarReto(v); } },
+      ]);
+      $('modal-caja').classList.add('reto-carta');
+    },
+    /** Para el que llega nuevo: en lugar de la partida guiada, tres renglones y a jugar. */
+    comoSeJuega(v) {
+      this.modal(`<h3>${esc(T('CÓMO SE JUEGA'))}</h3><div class="modal-silabo" data-pose="happy"></div>
+        <ul class="rc-como"><li>${esc(T('Tocá letras para armar una palabra y mandala.'))}</li><li>${esc(T('Más larga, más puntos. Seguidas, hacen combo.'))}</li><li>${esc(T('Tenés 3 minutos. {n} hizo {p}.', { n: v.nombre || 'Mago', p: v.puntos }))}</li></ul>`,
+      [{ texto: T('¡Entendido, a jugar!'), clase: 'btn-primario', accion: () => this.aceptarReto(v) }]);
+    },
+    async aceptarReto(v) {
+      const r = await WWRetos.jugar(this.claveNube(), Estado.perfil.nombre, v.codigo, !!v.nuevo);
+      if (r.estado === 'ok' && r.palabra && /^[a-zñ]{6,12}$/.test(r.palabra)) {
+        return this.nuevaPartida('reto', { reto: v, base: r.palabra, restante: Math.max(5, Math.min(180, r.restante || 180)), cuenta: !r.retomada });
+      }
+      if (r.estado === 'jugado') { const x = await WWRetos.ver(this.claveNube(), null, v.codigo); if (x.estado === 'jugado') return this.mostrarVersus(Object.assign({ codigo: v.codigo }, x)); }
+      const t = { vencido: 'Este reto venció.', lleno: 'Ya lo jugaron 30 magos: es el máximo.', red: 'Sin conexión. Probá de nuevo en un rato.', espera: 'Muchos intentos seguidos. Probá de nuevo en un rato.' }[r.estado] || 'No se pudo abrir el reto.';
+      this.toast(esc(T(t)));
+      if (v.nuevo) this.jugarDiario();
+    },
+
+    // ------------------------------------------------------------ avisos (cartelito) y lista de retos en Amigos
+    /** Las claves ya anunciadas con un cartelito (por mago), para no repetir el mismo aviso. */
+    retosAnunciados(nuevas) {
+      const k = 'ww.retos.anunciados.' + this.claveNube();
+      let l = []; try { l = JSON.parse(localStorage.getItem(k)) || []; } catch (e) { /* nada */ }
+      if (nuevas && nuevas.length) { l = l.concat(nuevas).slice(-150); try { localStorage.setItem(k, JSON.stringify(l)); } catch (e) { /* nada */ } }
+      return l;
+    },
+    /** Pendientes de ver: resultados de mis retos sin mirar y retos para mí sin abrir (el punto rojo). */
+    retosSinVer() {
+      if (!this.retoDisponible()) return 0;
+      const clave = this.claveNube(), mios = WWRetos.misGuardados(clave) || [], para = WWRetos.paraMiGuardados(clave) || [];
+      return mios.reduce((n, x) => n + x.jugadas.filter((j) => !j.avisado).length, 0) + para.filter((x) => !x.visto).length;
+    },
+    /** Después de los amigos: "Juli jugó tu reto" y "Owen te retó", agrupados y sin repetir (lab: como mucho cada 2 minutos). */
+    async revisarRetos() {
+      if (!this.retoDisponible() || (this.partida && !this.partida.terminada)) return;
+      const clave = this.claveNube();
+      WWRetos.reintentar(clave);
+      const [mios, para] = await Promise.all([WWRetos.mios(clave, { fresca: true }), WWRetos.paraMi(clave, { fresca: true })]);
+      if (!Estado.perfil || this.claveNube() !== clave) return;
+      this.pintarAmigosPunto();
+      if (this.pantalla !== 'p-menu' || (this.partida && !this.partida.terminada)) return;
+      const ya = this.retosAnunciados();
+      const jugadas = [];
+      for (const x of mios || []) for (const j of x.jugadas) if (!j.avisado && !ya.includes(x.codigo + ':' + j.id)) jugadas.push({ reto: x, j });
+      const nuevos = (para || []).filter((x) => !x.visto && !ya.includes('p:' + x.codigo));
+      this.retosAnunciados(jugadas.map((y) => y.reto.codigo + ':' + y.j.id).concat(nuevos.map((x) => 'p:' + x.codigo)));
+      if (jugadas.length) {
+        const nombres = [...new Set(jugadas.map((y) => y.j.nombre || T('Alguien')))];
+        if (jugadas.length === 1) {
+          const y = jugadas[0], d = y.j.puntos - y.reto.puntos;
+          this.toast(`<div>${WWIconos.html('amigos')} <b>${esc(T('{n} jugó tu reto', { n: y.j.nombre || T('Alguien') }))}</b><br><small>${esc(d > 0 ? T('Te ganó por {d}. Tocá para ver.', { d }) : d < 0 ? T('Le ganaste por {d}. Tocá para ver.', { d: -d }) : T('Empataron. Tocá para ver.'))}</small></div>`, null, () => this.versusCreador(y.reto, y.j));
+        } else {
+          this.toast(`<div>${WWIconos.html('amigos')} <b>${esc(T('{n} jugaron tu reto', { n: this.unirNombres(nombres) }))}</b><br><small>${esc(T('Tocá para ver.'))}</small></div>`, null, () => this.panelAmigos('reto'));
+        }
+      }
+      if (nuevos.length) {
+        const x = nuevos[0];
+        const html = nuevos.length === 1 ? `<div>${WWIconos.html('amigos')} <b>${esc(T('{n} te retó', { n: x.nombre }))}</b><br><small>${esc(T('{p} puntos con {l} letras. Tocá para jugar.', { p: x.puntos, l: x.largo }))}</small></div>`
+          : `<div>${WWIconos.html('amigos')} <b>${esc(T('Tenés {n} retos', { n: nuevos.length }))}</b><br><small>${esc(T('Tocá para verlos.'))}</small></div>`;
+        setTimeout(() => this.toast(html, null, () => (nuevos.length === 1 ? this.abrirRetoDeLista(x) : this.panelAmigos('reto'))), jugadas.length ? 900 : 0);
+      }
+    },
+    /** Uno de "Retos para vos": su cartel (si es en otro idioma, se ofrece cambiar). */
+    abrirRetoDeLista(x) {
+      WWRetos.visto(this.claveNube(), [x.codigo]).then(() => this.pintarAmigosPunto());
+      if (x.idioma && x.idioma !== IDIOMA_DATOS) { WWRetos.guardarPendiente(x.codigo); return this.usarRetoPendiente(); }
+      this.evento('reto_abrio', { dato: 'lista' });
+      this.cartaReto(Object.assign({}, x), { entrega: true });
+    },
+    /** El que retó mira cómo le fue a uno que jugó su reto. */
+    versusCreador(reto, j) {
+      WWRetos.visto(this.claveNube(), [reto.codigo]).then(() => this.pintarAmigosPunto());
+      this.mostrarVersus({ nombre: j.nombre, largo: reto.palabra.length, palabra: reto.palabra, jugador: j.id, mio: { puntos: j.puntos, mejor: j.mejor }, suyo: { puntos: reto.puntos } }, { creador: true });
+    },
+    /** En el panel de Amigos: "Retos para vos" y "Tus retos (esta semana)". */
+    pintarRetosPanel() {
+      const caja = $('am-retos');
+      if (!caja || !this.retoDisponible()) return;
+      const clave = this.claveNube();
+      Promise.all([WWRetos.paraMi(clave, { fresca: true }), WWRetos.mios(clave, { fresca: true })]).then(([para, mios]) => {
+        if (!$('am-retos') || para === null) return;
+        const dias = (f) => { const n = Math.max(1, Math.ceil((new Date(f) - Date.now()) / 864e5)); return n === 1 ? T('vence mañana') : T('vence en {n} días', { n }); };
+        let html = '';
+        if (para.length) html += `<h4 class="am-titulo">${esc(T('Retos para vos'))}</h4><div class="mis-amigos">${para.map((x) => `<div class="mis-amigos-fila rt-fila${x.visto ? '' : ' nuevo'}"><span><b>${esc(x.nombre)} · ${x.puntos}</b><small>${esc(T('{l} letras', { l: x.largo }))} · ${esc(dias(x.vence))}</small></span><button class="btn-aceptar rt-jugar" data-c="${esc(x.codigo)}">${esc(T('Jugar'))}</button></div>`).join('')}</div>`;
+        html += `<h4 class="am-titulo">${esc(T('Tus retos (esta semana)'))}</h4>`;
+        if (!mios || !mios.length) html += `<p class="am-nota">${esc(T('Todavía no retaste a nadie.'))}</p>`;
+        else {
+          html += `<div class="mis-amigos">${mios.slice(0, 8).map((x) => {
+            const js = x.jugadas.slice().sort((a, b) => b.puntos - a.puntos);
+            const sub = js.length ? js.slice(0, 3).map((j) => `${esc(j.nombre || T('Alguien'))} ${j.puntos} · ${esc(T(j.puntos > x.puntos ? 'te ganó' : j.puntos < x.puntos ? 'le ganaste' : 'empate'))}`).join('<br>') + (js.length > 3 ? ` (+${js.length - 3})` : '')
+              : esc(T('Esperando · {v}', { v: dias(x.vence) }));
+            const gana = js.find((j) => j.puntos > x.puntos);
+            return `<div class="mis-amigos-fila rt-fila${js.some((j) => !j.avisado) ? ' nuevo' : ''}"><span><b>${esc(this.ver(x.palabra).toUpperCase())} · ${x.puntos}</b><small>${sub}</small></span>${gana ? `<button class="btn-aceptar rt-revancha" data-c="${esc(x.codigo)}" data-j="${esc(gana.id)}">${esc(T('Revancha'))}</button>` : ''}</div>`;
+          }).join('')}</div>`;
+        }
+        caja.innerHTML = html;
+        caja.querySelectorAll('.rt-jugar').forEach((b) => b.addEventListener('click', () => { Audio.click(); this.abrirRetoDeLista(para.find((x) => x.codigo === b.dataset.c)); }));
+        caja.querySelectorAll('.rt-revancha').forEach((b) => b.addEventListener('click', () => {
+          Audio.click();
+          const x = mios.find((y) => y.codigo === b.dataset.c);
+          this.versusCreador(x, x.jugadas.find((y) => y.id === b.dataset.j));
+        }));
+        // los resultados vistos acá ya no hace falta avisarlos (los retos para vos se marcan al abrirlos)
+        const vistos = (mios || []).filter((x) => x.jugadas.some((j) => !j.avisado)).map((x) => x.codigo);
+        if (vistos.length) WWRetos.visto(clave, vistos).then(() => this.pintarAmigosPunto());
+      });
+    },
+    /** Rankings → Amigos: tocar a un amigo muestra su tarjeta con "Retar a Juli". */
+    tarjetaAmigo(a) {
+      this.modal(`<h3 data-no-t>${esc(a.nombre.toUpperCase())}</h3><p>${esc(T('¿Le ganás con una palabra nueva?'))}</p>`, [
+        { texto: 'Cerrar', clase: 'btn-secundario' },
+        { texto: T('Retar a {n}', { n: a.nombre }), clase: 'btn-primario', accion: () => this.abrirRetar({ entrada: 'rankings', pest: 'amigos', para: [a] }) },
+      ]);
     },
 
     // ============================================================ amigos (v2.63, docs/AMIGOS.md)
@@ -3359,6 +3909,8 @@
           const quien = this.unirNombres(nuevas.map((x) => x.nombre));
           setTimeout(() => this.toast(`<div>${WWIconos.html('amigos')} <b>${esc(T(nuevas.length === 1 ? '{n} quiere ser tu amigo' : '{n} quieren ser tus amigos', { n: quien }))}</b><br><small>${esc(T('Tocá para ver la solicitud.'))}</small></div>`, null, () => this.panelAmigos('aviso')), nuevos.length ? 900 : 0);
         }
+        // rama retos: después, los resultados de mis retos y los que me mandaron (mismo ritmo: cada 2 minutos)
+        setTimeout(() => this.revisarRetos(), nuevos.length || nuevas.length ? 2000 : 0);
       } finally { this._arrancandoAmigos = false; }
     },
 
@@ -3422,7 +3974,7 @@
 
     /** El puntito rojo en Mi mago y en Amigos cuando hay solicitudes esperando. */
     pintarAmigosPunto() {
-      const n = window.WWAmigos && WWAmigos.activo() && Estado.perfil ? (WWAmigos.solicitudesGuardadas(this.claveNube()) || []).length : 0;
+      const n = (window.WWAmigos && WWAmigos.activo() && Estado.perfil ? (WWAmigos.solicitudesGuardadas(this.claveNube()) || []).length : 0) + this.retosSinVer();
       for (const id of ['hud-amigos-punto', 'amigos-punto']) { const e = $(id); if (e) e.classList.toggle('oculto', !n); }
       return n;
     },
@@ -3450,6 +4002,7 @@
         <p class="am-ayuda">${esc(T('Pasale tu código o tu link a quien quieras: con eso se suman de una y se comparan en el ranking.'))}</p>
         <div class="am-botones"><button class="btn btn-primario" id="am-compartir" ${cod ? '' : 'disabled'}>${WWIconos.html('compartir')} ${esc(T('Compartir link'))}</button><button class="btn btn-secundario" id="am-agregar">${esc(T('Agregar con código'))}</button></div>
         <div id="am-tipear" class="am-tipear oculto${navigator.clipboard && navigator.clipboard.readText ? ' con-pegar' : ''}"><input id="am-input" class="modal-input" maxlength="200" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7MP-3XQA" aria-label="${esc(T('Código de tu amigo'))}">${navigator.clipboard && navigator.clipboard.readText ? `<button class="btn btn-secundario" id="am-pegar">${esc(T('Pegar'))}</button>` : ''}<button class="btn btn-primario" id="am-sumar">${esc(T('Sumar'))}</button><p class="am-msj" id="am-msj" aria-live="polite" data-no-t></p></div>
+        <div id="am-retos" data-no-t></div>
         <div id="am-solicitudes" data-no-t></div>
         <div id="am-lista" data-no-t><div class="rank-vacio">${esc(T('Cargando…'))}</div></div>
         <button class="pase-link am-rotar" id="am-rotar">${esc(T('Cambiar mi link'))}</button>`,
@@ -3510,6 +4063,7 @@
         b.textContent = T('Listo: tu link y tu código son nuevos');
       });
       this.pintarListaAmigos({ fresca: true });
+      this.pintarRetosPanel();
     },
 
     /** Dentro del panel: las solicitudes (Aceptar / Rechazar) y la lista de amigos (Quitar, en dos toques). */
@@ -3525,7 +4079,7 @@
         if (lista === null) { cajaL.innerHTML = `<div class="rank-vacio">${esc(T('Sin conexión. Los amigos necesitan internet.'))}</div>`; cajaS.innerHTML = ''; return; }
         cajaS.innerHTML = sol && sol.length ? `<h4 class="am-titulo">${esc(T('Quieren ser tus amigos'))}</h4><div class="mis-amigos">${sol.map((s) => `<div class="mis-amigos-fila am-sol"><span>${esc(s.nombre)}</span><button class="btn-quitar am-no" data-id="${esc(s.de)}">${esc(T('Rechazar'))}</button><button class="btn-aceptar am-si" data-id="${esc(s.de)}">${esc(T('Aceptar'))}</button></div>`).join('')}</div>` : '';
         cajaL.innerHTML = `<h4 class="am-titulo">${esc(lista.length ? T('Tus amigos ({n})', { n: lista.length }) : T('Tus amigos'))}</h4>`
-          + (lista.length ? `<div class="mis-amigos">${lista.map((a) => `<div class="mis-amigos-fila"><span>${esc(a.nombre)}</span><button class="btn-quitar am-quitar" data-id="${esc(a.amigo)}">${esc(T('Quitar'))}</button></div>`).join('')}</div><p class="am-nota">${esc(T('Si quitás a alguien, ya no puede volver a sumarte. Solo vos podés sumarlo de nuevo, con su código.'))}</p>`
+          + (lista.length ? `<div class="mis-amigos">${lista.map((a) => `<div class="mis-amigos-fila"><span>${esc(a.nombre)}</span><button class="btn-quitar am-quitar" data-id="${esc(a.amigo)}">${esc(T('Quitar'))}</button>${this.retoDisponible() ? `<button class="btn-aceptar am-retar" data-id="${esc(a.amigo)}">${esc(T('Retar'))}</button>` : ''}</div>`).join('')}</div><p class="am-nota">${esc(T('Si quitás a alguien, ya no puede volver a sumarte. Solo vos podés sumarlo de nuevo, con su código.'))}</p>`
             : `<p class="am-nota">${esc(T('Todavía no tenés amigos acá. Cuando alguien use tu código, aparece en esta lista.'))}</p>`);
         cajaS.querySelectorAll('.am-si, .am-no').forEach((b) => b.addEventListener('click', async () => {
           Audio.click();
@@ -3536,6 +4090,11 @@
           else if (r.estado === 'lleno') this.toast(T('Uno de los dos ya tiene 200 amigos.'));
           else if (r.estado === 'ok' || r.estado === 'rechazada') { this.evento(si ? 'amigo_acepto' : 'amigo_rechazo'); this._amigosHoy = null; }
           this.pintarListaAmigos();
+        }));
+        cajaL.querySelectorAll('.am-retar').forEach((b) => b.addEventListener('click', () => {
+          Audio.click();
+          const a = lista.find((x) => x.amigo === b.dataset.id);
+          if (a) this.abrirRetar({ entrada: 'amigos', pest: 'amigos', para: [a] });
         }));
         cajaL.querySelectorAll('.am-quitar').forEach((b) => b.addEventListener('click', async () => {
           Audio.click();
@@ -3592,10 +4151,16 @@
           filas.sort((a, b) => b.valor - a.valor || (a.yo ? -1 : b.yo ? 1 : 0));
           const faltan = lista.filter((a) => !filas.some((f) => f.id === a.amigo));
           const sello = this.tienePase() ? '<i class="sello-pase"></i>' : '';
-          let html = filas.map((f, i) => `<div class="rank-fila${f.yo ? ' yo' : ''}"><span class="rank-pos">${['🥇', '🥈', '🥉'][i] || (i + 1)}</span><div class="rank-nombre">${esc(f.nombre)}${f.yo ? sello : ''}<small>${esc(f.sub)}</small></div><div class="rank-valor">${f.valor}<small>PTS</small></div></div>`).join('');
+          // rama retos: tocar a un amigo abre su tarjeta con "Retar a Juli"
+          const retar = this.retoDisponible();
+          let html = filas.map((f, i) => `<div class="rank-fila${f.yo ? ' yo' : ''}${retar && !f.yo ? ' rk-retable' : ''}" data-id="${esc(f.id || '')}"><span class="rank-pos">${['🥇', '🥈', '🥉'][i] || (i + 1)}</span><div class="rank-nombre">${esc(f.nombre)}${f.yo ? sello : ''}<small>${esc(f.sub)}</small></div><div class="rank-valor">${f.valor}<small>PTS</small></div></div>`).join('');
           if (faltan.length) html += `<div class="rk-faltan"><small>${esc(T(sub === 'torre' ? 'Todavía no subieron la Torre' : sub === 'semana' ? 'Todavía no jugaron esta semana' : 'Todavía no jugaron hoy'))}</small>${faltan.map((a) => `<span>${esc(a.nombre)}</span>`).join('')}</div>`;
           if (!filas.length && !faltan.length) html = `<div class="rank-vacio">${esc(T('Nadie jugó todavía.'))}</div>`;
           caja.innerHTML = html;
+          caja.querySelectorAll('.rk-retable').forEach((e) => e.addEventListener('click', () => {
+            const a = lista.find((x) => x.amigo === e.dataset.id);
+            if (a) { Audio.click(); this.tarjetaAmigo(a); }
+          }));
         });
       });
     },
@@ -5328,7 +5893,7 @@
     modal(html, botones, opc) {
       const m = $('modal'), caja = $('modal-caja');
       m.querySelectorAll('.flecha-ios').forEach((f) => f.remove());
-      caja.classList.remove('modal-resena');
+      caja.classList.remove('modal-resena', 'am-panel', 'hoja-retar', 'reto-carta');
       caja.innerHTML = html + '<div class="fila"></div>';
       const fila = caja.querySelector('.fila:last-child');
       if (opc && opc.cerrar) {
@@ -5350,7 +5915,9 @@
       m.classList.remove('oculto');
       const hs = caja.querySelector('.modal-silabo');
       if (hs) {
-        const p = Estado.perfil, mg = new Magos.Mago(hs, { paleta: hs.dataset.paleta || (p ? p.sombrero : 'turquesa'), etapa: p ? Magos.etapaPorNivel(p.nivel) : 0 });
+        // data-paleta y data-nivel: el Silabo de otro mago (el que te reta, con su traje)
+        const p = Estado.perfil, nv = Number(hs.dataset.nivel) || (p ? p.nivel : 1);
+        const mg = new Magos.Mago(hs, { paleta: hs.dataset.paleta || (p ? p.sombrero : 'turquesa'), etapa: Magos.etapaPorNivel(nv) });
         if (hs.dataset.pose === 'happy') mg.chispas(16, .5, .3);
         hs.classList.add(hs.dataset.pose);
       }

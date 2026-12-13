@@ -1761,3 +1761,108 @@ body.lugar-pradera #p-juego .hud, body.lugar-pradera #p-juego .progreso, body.lu
 .modal-resena .fila { flex-direction: column; gap: 2px; }
 .modal-resena .fila .btn-primario { flex: none; }
 .modal-resena .fila .btn-resena-tarde { flex: none; min-height: 0; background: none; border: 0; box-shadow: none; color: #cfdccf; font: 800 calc(14px * var(--letra, 1)) var(--texto-f); text-decoration: underline; text-underline-offset: 3px; padding: 10px; }
+
+/* ===================== Retá a un amigo (rama retos; lab/reta-amigo.html, todo lo "elegida") ===================== */
+/* inicio C: con el desafío hecho, una fila chica y la tarjeta dorada */
+.inicio-hecho { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 12px; border-radius: 14px; background: rgba(16,26,30,.6); border: 2px solid var(--borde-m); color: #dfe7dc; font: 700 calc(12.5px * var(--letra, 1)) var(--texto-f); text-align: left; cursor: pointer; }
+.inicio-hecho span { flex: 1; min-width: 0; }
+.inicio-hecho b { color: var(--oro); font: 700 calc(14px * var(--letra, 1)) var(--display); }
+.inicio-hecho .ic { width: 20px; height: 20px; flex: none; }
+.tarjeta-reto { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 14px; border-radius: 18px; background: var(--oro); color: #2a2412; border: 3px solid var(--borde-m); text-align: left; cursor: pointer;
+  box-shadow: inset 0 3px 0 #ffe2a0, inset 0 -5px 0 var(--bronce), 0 4px 0 var(--borde-m), 0 12px 26px rgba(10,20,25,.3); animation: latidoReto 2.2s ease-in-out infinite; }
+.tarjeta-reto b { display: block; font: 700 calc(19px * var(--letra, 1))/1.15 var(--display); }
+.tarjeta-reto small { display: block; font-size: calc(12.5px * var(--letra, 1)); font-weight: 800; opacity: .8; }
+.tarjeta-reto .ic { width: 32px; height: 32px; flex: none; }
+.tarjeta-reto:active { transform: translateY(3px); animation: none; }
+@keyframes latidoReto { 50% { transform: scale(1.025); } }
+/* resultado y práctica */
+.res-botones .btn-retar { grid-column: 1 / -1; background: var(--oro); color: #2a2412; box-shadow: inset 0 3px 0 #ffe2a0, inset 0 -5px 0 var(--bronce), 0 4px 0 var(--borde-m); text-shadow: none; animation: latidoReto 2.2s ease-in-out infinite; }
+.btn-retar .ic, .btn-practica-retar .ic { width: 22px; height: 22px; vertical-align: -5px; }
+.btn-practica-retar { margin-top: 8px; width: 100%; }
+/* la hoja "Retá a un amigo": de madera, desde abajo */
+.modal:has(.hoja-retar) { align-items: flex-end; padding: 0; }
+.modal-caja.hoja-retar { width: min(100%, 480px); border-radius: 22px 22px 0 0; border-bottom: 0; background: var(--madera); border-color: var(--borde-m); box-shadow: inset 0 3px 0 var(--madera-hi), 0 -10px 30px rgba(10,20,25,.45);
+  padding: 16px 14px calc(14px + env(safe-area-inset-bottom)); text-align: center; animation: hojaSube .3s ease-out; max-height: 92vh; max-height: 92dvh; }
+.modal-caja.hoja-retar::after { content: none; }
+.hoja-retar h3 { color: var(--oro); font-size: calc(21px * var(--letra, 1)); text-shadow: 0 2px 0 var(--borde-m); margin-bottom: 6px; }
+@keyframes hojaSube { from { transform: translateY(100%); } }
+.hoja-retar .fila { margin-top: 8px; }
+.hoja-retar .fila .btn { background: none; border: 0; box-shadow: none; color: #e3ece0; text-decoration: underline; text-underline-offset: 3px; padding: 6px; min-height: 0; }
+.hr-marca { display: inline-block; margin: 0 0 8px; padding: 3px 12px; border-radius: 999px; background: rgba(16,26,30,.45); font: 700 calc(14px * var(--letra, 1)) var(--display); color: var(--oro); }
+.modal-caja p.hr-ayuda, .modal-caja p.hr-nota, .modal-caja p.hr-aviso { font-size: calc(13px * var(--letra, 1)); line-height: 1.4; color: #eef3ea; margin: 2px 0 8px; }
+.modal-caja p.hr-nota { font-size: calc(12px * var(--letra, 1)); color: #cfdccf; margin: 8px 0 0; }
+.modal-caja p.hr-aviso { background: rgba(16,26,30,.45); border-radius: 12px; padding: 6px 10px; }
+.hr-largos { display: flex; justify-content: center; gap: 8px; margin: 0 0 10px; }
+.hr-largo { border: 2px solid var(--borde-m); background: var(--madera-sh); color: #eef3ea; border-radius: 12px; padding: 4px 12px; font: 700 calc(13px * var(--letra, 1)) var(--texto-f); cursor: pointer; }
+.hr-largo b { font: 700 calc(18px * var(--letra, 1)) var(--display); }
+.hr-largo[aria-pressed="true"] { background: var(--oro); color: #2a2412; }
+.hr-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(16,26,30,.5); margin: 0 0 10px; }
+.hr-tab { border: 0; background: transparent; color: #dfe7dc; border-radius: 999px; padding: 8px 6px; font: 700 calc(14px * var(--letra, 1)) var(--display); cursor: pointer; }
+.hr-tab .ic { width: 18px; height: 18px; vertical-align: -4px; }
+.hr-tab.activa { background: var(--perg); color: #1c2f38; }
+.hr-cuerpo { min-height: 170px; }
+.hr-wa { background: #0b141a; border-radius: 12px; padding: 8px 8px 8px 26px; margin: 0 0 10px; text-align: left; }
+.modal-caja .hr-wa p { margin: 0; background: #005c4b; color: #e9edef; border-radius: 10px 0 10px 10px; padding: 7px 9px; font-size: calc(13px * var(--letra, 1)); font-weight: 600; line-height: 1.35; }
+.hr-wa small { display: block; margin-top: 4px; color: #53bdeb; font-size: calc(11.5px * var(--letra, 1)); word-break: break-all; }
+.hr-accion { width: 100%; }
+.hr-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.hr-buscar { margin: 0 0 8px; padding: 8px 14px; font-size: calc(15px * var(--letra, 1)); }
+.hr-lista { display: flex; flex-direction: column; gap: 6px; max-height: 34vh; max-height: 34dvh; overflow-y: auto; margin: 0 0 10px; }
+.hr-amigo { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: rgba(16,26,30,.4); border: 2px solid transparent; color: #eef3ea; font: 700 calc(15px * var(--letra, 1)) var(--texto-f); text-align: left; cursor: pointer; }
+.hr-amigo span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hr-check { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--borde-m); background: rgba(223,235,214,.2); flex: none; }
+.hr-amigo[aria-pressed="true"] { border-color: var(--oro); }
+.hr-amigo[aria-pressed="true"] .hr-check { background: var(--oro); box-shadow: inset 0 0 0 4px var(--madera); }
+/* "OWEN TE RETA" */
+.reto-carta { text-align: center; }
+.reto-carta .rc-titulo { color: var(--oro); text-shadow: 0 2px 0 var(--borde-p); }
+.reto-carta .modal-silabo { width: 76px; margin: -2px auto 6px; }
+.rc-marca { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 14px 5px; border-radius: 14px; background: var(--piedra-sh); border: 3px solid var(--borde-p); font: 700 calc(28px * var(--letra, 1)) var(--display); color: var(--oro); text-shadow: 0 2px 0 var(--borde-p); }
+.rc-marca small { font: 700 calc(12px * var(--letra, 1)) var(--texto-f); color: var(--texto-suave); text-shadow: none; }
+.rc-fichas { display: flex; justify-content: center; gap: 4px; margin: 4px 0 10px; }
+.rc-fichas i { width: 28px; height: 32px; border-radius: 8px; background: var(--piedra-sh); border: 2px solid var(--borde-m); box-shadow: inset 0 -3px 0 #223d46, 0 2px 0 var(--borde-m); }
+.rc-chips { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.rc-chips span { font-size: calc(11.5px * var(--letra, 1)); font-weight: 700; padding: 3px 9px; border-radius: 999px; background: rgba(20,33,40,.45); color: #dfe7dc; }
+.modal-caja p.rc-nuevo { font-size: calc(13px * var(--letra, 1)); line-height: 1.4; }
+.rc-como { text-align: left; margin: 6px 0 0; padding-left: 20px; color: #e3ece0; font-weight: 700; line-height: 1.5; }
+.reto-carta .fila .btn-primario { animation: latidoReto 2.2s ease-in-out infinite; }
+.reto-carta .fila { flex-direction: column-reverse; gap: 2px; }
+.reto-carta .fila .btn { flex: none; }
+.reto-carta .fila .btn-secundario { min-height: 0; background: none; border: 0; box-shadow: none; color: #cfdccf; font: 800 calc(14px * var(--letra, 1)) var(--texto-f); text-decoration: underline; text-underline-offset: 3px; padding: 8px; }
+/* 3, 2, 1, ¡YA! */
+.reto-cuenta { position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; pointer-events: none; font: 700 96px var(--display); color: var(--oro); text-shadow: 0 4px 0 var(--borde-m), 0 0 30px rgba(242,198,109,.5); background: rgba(14,24,30,.35); }
+.reto-cuenta.pum { animation: cuentaPum .8s ease-out; }
+@keyframes cuentaPum { from { transform: scale(1.6); opacity: 0; } 30% { transform: scale(1); opacity: 1; } }
+#p-juego { position: relative; }
+/* el versus */
+#p-reto { align-items: center; text-align: center; gap: 8px; padding-top: calc(18px + env(safe-area-inset-top)); }
+.rv-titulo { margin: 4px 0 0; font: 700 calc(19px * var(--letra, 1)) var(--display); color: var(--oro); text-shadow: 0 2px 0 var(--borde-m); }
+.rv-vs { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 4px; width: 100%; max-width: 360px; }
+.rv-lado { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.rv-mago { width: 84px; }
+.rv-otro .rv-mago { transform: scaleX(-1); }
+.rv-corona { height: 24px; }
+.rv-corona .ic { width: 24px; height: 24px; }
+.rv-pts { position: relative; font: 700 calc(30px * var(--letra, 1))/1 var(--display); color: #fff3dc; text-shadow: 0 2px 0 var(--borde-m); }
+.rv-lado.gana .rv-pts { color: var(--oro); }
+.rv-nombre { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(13px * var(--letra, 1)); font-weight: 700; color: var(--texto-suave); }
+.rv-y { font: 700 calc(15px * var(--letra, 1)) var(--display); color: var(--texto-suave); padding-bottom: 34px; }
+.rv-veredicto b { display: block; font: 700 calc(22px * var(--letra, 1))/1.15 var(--display); color: #fff; }
+.rv-veredicto.bien b { color: var(--oro); }
+.rv-veredicto small { font-weight: 700; color: var(--texto-suave); }
+.rv-detalle { max-width: 340px; font-size: calc(13px * var(--letra, 1)); line-height: 1.4; color: #dfe7dc; font-weight: 600; }
+.rv-abajo { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 360px; margin-top: 4px; }
+.rv-abajo .btn .ic { width: 20px; height: 20px; vertical-align: -4px; }
+.rv-abajo .btn-primario { animation: latidoReto 2.2s ease-in-out infinite; }
+.rv-nombre-caja { padding: 8px 10px; border-radius: 14px; background: rgba(16,26,30,.45); }
+.rv-nombre-caja small { display: block; font-weight: 700; color: #dfe7dc; }
+.rv-fila { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+.rv-fila .modal-input { margin: 6px 0 0; }
+/* Amigos: retos y el botón Retar en cada amigo; Rankings: tocar a un amigo */
+.am-retar { margin-left: 6px; }
+.rt-fila span { flex: 1; min-width: 0; }
+.rt-fila span b { display: block; font: 700 calc(14px * var(--letra, 1)) var(--display); color: #eef3ea; }
+.rt-fila span small { display: block; font-size: calc(12px * var(--letra, 1)); color: var(--texto-suave); line-height: 1.3; }
+.rt-fila.nuevo { box-shadow: inset 3px 0 0 var(--coral); }
+.rank-fila.rk-retable { cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .tarjeta-reto, .res-botones .btn-retar, .reto-carta .fila .btn-primario, .rv-abajo .btn-primario { animation: none; } }
