@@ -66,7 +66,7 @@
   const $ = (id) => document.getElementById(id);
 
   const CONFIG = {
-    version: '2.64.4',
+    version: '2.64.5',
     diario: { tiempo: 180 },
     arcade: { tiempo: 75, tiempoJefe: 110, vidas: 3 },
     monedasEstrella: 3,   // v2.55: cada estrella nueva de un piso (Torre y capítulos), dentro del tope diario de la Torre
@@ -4259,7 +4259,7 @@
           // rama retos: tocar a un amigo abre su tarjeta con "Retar a Juli"
           const retar = this.retoDisponible();
           let html = filas.map((f, i) => `<div class="rank-fila${f.yo ? ' yo' : ''}${retar && !f.yo ? ' rk-retable' : ''}" data-id="${esc(f.id || '')}"><span class="rank-pos">${['🥇', '🥈', '🥉'][i] || (i + 1)}</span><div class="rank-nombre">${esc(f.nombre)}${f.yo ? sello : ''}<small>${esc(f.sub)}</small></div><div class="rank-valor">${f.valor}<small>PTS</small></div></div>`).join('');
-          if (faltan.length) html += `<div class="rk-faltan"><small>${esc(T(sub === 'torre' ? 'Todavía no subieron la Torre' : sub === 'semana' ? 'Todavía no jugaron esta semana' : 'Todavía no jugaron hoy'))}</small>${faltan.map((a) => `<span>${esc(a.nombre)}</span>`).join('')}</div>`;
+          if (faltan.length) html += `<div class="rk-faltan"><small>${esc(T(sub === 'torre' ? 'Todavía no subieron la Torre' : sub === 'semana' ? 'Todavía no jugaron esta semana' : 'Todavía no jugaron hoy'))}</small>${faltan.map((a) => `<span data-no-t>${esc(a.nombre)}</span>`).join('')}</div>`;
           if (!filas.length && !faltan.length) html = `<div class="rank-vacio">${esc(T('Nadie jugó todavía.'))}</div>`;
           caja.innerHTML = html;
           caja.querySelectorAll('.rk-retable').forEach((e) => e.addEventListener('click', () => {

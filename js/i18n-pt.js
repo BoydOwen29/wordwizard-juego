@@ -137,6 +137,8 @@ window.WWI18n && WWI18n.registrar('pt', {   // si i18n.js no llegó, index.html 
   '{d} · tenés x{n}': '{d} · você tem x{n}', 'Máx.': 'Máx.',
   'Tenés el máximo': 'Você já tem o máximo', 'Comprar por {n}': 'Comprar por {n}', 'Ya tenés el máximo de velas': 'Você já tem o máximo de velas',
   'Vela encendida': 'Vela acesa', 'Tu racha está protegida un día más': 'Sua sequência está protegida por mais um dia',
+  'Tu racha: {d}. Si un día no jugás el desafío, se consume una vela y la racha sigue.': 'Sua sequência: {d}. Se você não jogar o desafio num dia, uma vela se apaga e a sequência continua.',
+  'Tenés <b>{n} de {m}</b> velas · Cuesta {p} (tenés {t}).': 'Você tem <b>{n} de {m}</b> velas · Custa {p} (você tem {t}).',
 
   // ---------------------------------------------------------------- rankings
   'RANKINGS': 'RANKINGS', 'Mundo': 'Mundo', 'Hoy': 'Hoje', 'Semana': 'Semana', 'Magos': 'Magos',
