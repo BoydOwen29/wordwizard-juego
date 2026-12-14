@@ -1876,3 +1876,15 @@ body.lugar-pradera #p-juego .hud, body.lugar-pradera #p-juego .progreso, body.lu
 .rt-fila.nuevo { box-shadow: inset 3px 0 0 var(--coral); }
 .rank-fila.rk-retable { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .tarjeta-reto, .res-botones .btn-retar, .reto-carta .fila .btn-primario, .rv-abajo .btn-primario { animation: none; } }
+
+/* bosque feliz (29): Silabo saluda al que vuelve con el mismo globo de pergamino de la partida (lab/gracias-por-volver.html, A) */
+.saludo-vuelta { position: absolute; left: 50%; bottom: calc(min(46vw, 200px) * 1.2 + 6px); transform: translateX(-4%); z-index: 3; max-width: min(48vw, 220px);
+  background: var(--perg, #dfebd6); color: var(--noche, #1c2f38); border: 3px solid var(--borde-m, #1d2620); box-shadow: 0 4px 0 var(--borde-m, #1d2620); border-radius: 18px;
+  padding: 9px 13px; font: 700 calc(15px * var(--letra, 1))/1.3 var(--display, 'Fredoka'), sans-serif; text-align: left; cursor: pointer; pointer-events: auto;
+  animation: saludoEntra .5s var(--spring) both; }
+.saludo-vuelta::before { content: ''; position: absolute; left: 14px; bottom: -14px; border: 7px solid transparent; border-top-color: var(--borde-m, #1d2620); }
+.saludo-vuelta::after { content: ''; position: absolute; left: 16px; bottom: -9px; border: 5px solid transparent; border-top-color: var(--perg, #dfebd6); }
+.saludo-vuelta.sale { animation: saludoSale .4s ease-in forwards; }
+@keyframes saludoEntra { from { opacity: 0; transform: translateX(-4%) translateY(10px) scale(.7); } }
+@keyframes saludoSale { to { opacity: 0; transform: translateX(-4%) translateY(-8px) scale(.9); } }
+@media (prefers-reduced-motion: reduce) { .saludo-vuelta, .saludo-vuelta.sale { animation-duration: .01s; } }

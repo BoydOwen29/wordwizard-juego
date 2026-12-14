@@ -66,7 +66,7 @@
   const $ = (id) => document.getElementById(id);
 
   const CONFIG = {
-    version: '2.64.3',
+    version: '2.64.4',
     diario: { tiempo: 180 },
     arcade: { tiempo: 75, tiempoJefe: 110, vidas: 3 },
     monedasEstrella: 3,   // v2.55: cada estrella nueva de un piso (Torre y capítulos), dentro del tope diario de la Torre
@@ -86,6 +86,7 @@
     // monedas que la Torre puede dar por día; las fuertes vienen de volver cada día (diario y misiones)
     topeTorre: 150,
     velasMax: 2,
+    diasVuelta: 4,   // bosque feliz (29): días sin pasar por el inicio para que Silabo diga "gracias por volver"
     comboVentana: 6000,
   };
   window.WW_VERSION = CONFIG.version;   // para los reportes de errores (js/reportes.js)
@@ -93,16 +94,16 @@
   const PRECIO_TRAJE = (nivel) => nivel * 80;
 
   const MENSAJES = {
-    corta: ['Muy corta: mínimo 3 letras', 'Más letras, aprendiz', 'Con 3 letras arrancamos'],
-    letras: ['Esas letras no están', 'Usá solo las letras de la base', 'Letra de más por ahí'],
-    repetida: ['Ya la encontraste', 'Esa ya está', 'Repetida, pero buen ojo'],
-    desconocida: ['No la conozco', 'Mi grimorio no la tiene', 'Hmm, esa no vale'],
+    corta: ['Desde 3 letras ya vale', 'Sumale una letra más', 'Con 3 letras arrancamos'],
+    letras: ['Se coló una letra que no está', 'Usá solo las letras de la base', 'Letra de más por ahí'],
+    repetida: ['¡Esa ya la tenés!', 'Esa ya está', 'Repetida, pero buen ojo'],
+    desconocida: ['No la conozco', 'Mi grimorio no la tiene', 'Esa no la tengo anotada'],
     ok: ['¡Bien!', '¡Esa es!', '¡Muy bien!', '¡Hechizo logrado!', '¡Seguí así!', '¡Zas!'],
     largo: ['¡Qué palabra!', '¡Brillante!', '¡Palabrón!', '¡Poder arcano!'],
     jefeGolpe: ['¡Ay!', '¡Eso dolió!', 'Grr...', '¡Basta!', '¡Mi barba!'],
     toque: { risa: ['¡Jiji, cosquillas!', '¡Ja! Eso hace cosquillas'], giro: ['¡Wiii!', '¡Qué mareo!'], estornudo: ['¡Achís! ✨', 'Perdón, polvo de hada'], sombrerazo: ['¡Mi sombrero!', '¡Epa!'], despierta: ['¡Eh! No dormía, pensaba', '¿Qué? ¿Quién?'] },
     consejo: ['Probá mezclar las letras 🔀', 'Buscá palabras cortas primero', 'Los plurales también valen', 'Probá con verbos: -ar, -er, -ir', 'La grilla de abajo te dice cuántas faltan', 'Tocame si te aburrís'],
-    jefeBurla: ['¿Eso es todo?', 'Ja, ja, ja', 'Patético', 'Seguí intentando', 'Mi abuela lo hace mejor'],
+    jefeBurla: ['Mi sombra aguanta', 'Ja, ja, ja', '¿Y ahora qué letra?', 'Hmm... casi', '¡Esa no me tocó!'],
   };
   const QUIETO = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const ICONO_MISION = { palabra: 'libro', larga: 'objetivo', completa: 'trofeo', diario: 'calendario', piso: 'torre', combo: 'llama', practica: 'vela', puntos: 'estrella', seis: 'rayo' };
@@ -773,6 +774,7 @@
 
     mostrar(id) {
       if (id !== 'p-campanas' && this._cerrarCampana) this._cerrarCampana();
+      if (id !== 'p-menu') document.querySelectorAll('.saludo-vuelta').forEach((g) => g.remove());   // el globo de gracias por volver
       document.querySelectorAll('.pantalla').forEach((s) => s.classList.toggle('activa', s.id === id));
       this.pantalla = id;
       this.pantallaPrendida(id === 'p-juego');
@@ -877,6 +879,8 @@
       this.ponerLugar(null);
       const p = Estado.perfil;
       this.hoy = WW.claveDia();
+      // el día de las misiones guardadas es el último día que pasó por acá (antes de que se armen las de hoy): para "gracias por volver"
+      const misionesAntes = p && p.misiones && p.misiones.fecha;
       if (enCursoAca(p) && p.enCurso.fecha !== this.hoy && !p.diarios[K(p.enCurso.fecha)]) this.cerrarDiarioGuardado(p.enCurso);
       if (this.nivelPendiente) { const n = this.nivelPendiente; this.nivelPendiente = 0; setTimeout(() => this.anunciarNivel(n), 600); }
       this.repararMisionDiario();
@@ -884,9 +888,65 @@
       this.mostrar('p-menu');
       // un reto que llegó por link va primero (sin novedades ni Pase encima)
       if (window.WWRetos && WWRetos.pendiente()) { this.usarRetoPendiente(); return; }
+      // bosque feliz (29): el que vuelve después de unos días recibe el saludo de Silabo y nada más encima ese rato
+      // (los avisos de amigos y retos esperan a que se vaya el globo; novedades, Pase y cuenta, a la próxima vuelta al inicio)
+      const vuelve = this.graciasPorVolver(misionesAntes);
       this.arrancarAmigos();
+      if (vuelve) return;
       // las novedades van solas: ese día no se ofrece el Pase ni la cuenta encima
       if (!this.novedades() && !this.avisoCapitulo()) { this.momentosPase(); this.momentoCuenta(); }
+    },
+
+    // ------------------------------------------------ bosque feliz (idea 29): gracias por volver
+    /**
+     * Si el mago vuelve después de CONFIG.diasVuelta días o más sin pasar por el inicio, Silabo lo recibe con un globo
+     * (lab/gracias-por-volver.html, opción A): sin reproches ni días contados, una vez por vuelta. El día queda en
+     * vistos.visita (viaja con la cuenta); para los que jugaban antes de esto cuentan las misiones, el último desafío y la
+     * última subida. Devuelve true si va a saludar. Ese día no se ofrece el Pase ni la cuenta (como con las novedades).
+     */
+    graciasPorVolver(misionesAntes) {
+      const p = Estado.perfil; if (!p) return false;
+      if (this._saludo && this._saludo.estado === 'esperando') return true;   // ya está esperando que se cierre una ventana
+      const h = p.arcade && p.arcade.historial && p.arcade.historial[0];
+      const antes = [p.vistos && p.vistos.visita, misionesAntes, p.ultimoDiario, h && h.fecha].filter((x) => typeof x === 'string').sort().pop();
+      const dias = antes ? Math.round((new Date(this.hoy + 'T12:00:00') - new Date(antes.slice(0, 10) + 'T12:00:00')) / 864e5) : 0;
+      if (!(dias >= CONFIG.diasVuelta)) { this.marcarVisita(); return false; }
+      this._saludo = { estado: 'esperando', intentos: 0 };
+      setTimeout(() => this.saludarVuelta(), 700);
+      return true;
+    },
+    marcarVisita() {
+      const p = Estado.perfil;
+      if (p && (!p.vistos || p.vistos.visita !== this.hoy)) { p.vistos = Object.assign({}, p.vistos, { visita: this.hoy }); Estado.guardar(); }
+    },
+    /** ¿Está Silabo saludando (o por saludar)? Los avisos de amigos, retos y el del Pase esperan. */
+    saludando() { const s = this._saludo; return !!(s && (s.estado === 'esperando' || (s.estado === 'globo' && Date.now() < s.hasta))); },
+    /** El globo: espera a que no haya ventanas abiertas; si el jugador ya se fue del inicio, saluda la próxima vez. */
+    saludarVuelta() {
+      const s = this._saludo; if (!s || s.estado !== 'esperando') return;
+      if (this.pantalla !== 'p-menu' || !Estado.perfil) { this._saludo = null; return; }
+      if (!$('modal').classList.contains('oculto')) { if (++s.intentos < 40) setTimeout(() => this.saludarVuelta(), 500); else this._saludo = null; return; }
+      this.marcarVisita();
+      this.vendio('vuelta');   // ese día no se ofrece el Pase ni guardar la cuenta: hoy es para saludar
+      const FRASES = ['¡Qué lindo verte de nuevo!', '¡Hola de nuevo! Te guardé el lugar.', '¡Volviste! Hay palabras nuevas esperándote.'];
+      const n = Math.round(new Date(this.hoy + 'T12:00:00') / 864e5);
+      const g = document.createElement('button');
+      g.type = 'button'; g.className = 'saludo-vuelta'; g.textContent = T(FRASES[((n % 3) + 3) % 3]);
+      const lugar = document.querySelector('#p-menu .inicio-mago');
+      if (!lugar) { this._saludo = null; return; }
+      lugar.querySelectorAll('.saludo-vuelta').forEach((x) => x.remove());
+      lugar.appendChild(g);
+      s.estado = 'globo'; s.hasta = Date.now() + 6500;
+      const m = this.magos.menu;
+      if (m.estado === 'dormido') m.despertar();
+      m.animar('saludo', 1100); setTimeout(() => { if (this.pantalla === 'p-menu') m.animar('happy', 1200); }, 1150); Audio.risita();
+      if (window.WWVida && !QUIETO) { const r = (m.cont.querySelector('.sombrero') || m.cont).getBoundingClientRect(); if (r.width) WWVida.conjuro(r.left + r.width / 2, r.top); }
+      const fuera = () => {
+        if (!g.isConnected || g.classList.contains('sale')) return;
+        g.classList.add('sale'); s.hasta = 0; setTimeout(() => g.remove(), 400);
+      };
+      g.addEventListener('click', () => { Audio.click(); fuera(); });
+      setTimeout(fuera, 6000);
     },
 
     /**
@@ -1112,7 +1172,7 @@
       const enCurso = enCursoAca(p) && p.enCurso.fecha === this.hoy && !jugado;
       $('btn-diario-titulo').textContent = jugado ? 'Desafío de hoy ✓' : enCurso ? 'Seguir el desafío' : 'Jugar el desafío';
       $('btn-diario').classList.toggle('hecho', !!jugado);
-      $('btn-diario-sub').textContent = jugado ? `#${n} · ${jugado.rango} · ${jugado.puntos} pts` : enCurso ? `#${n} · en curso, ¡volvé rápido!` : `Desafío #${n} · 3 minutos`;
+      $('btn-diario-sub').textContent = jugado ? `#${n} · ${jugado.rango} · ${jugado.puntos} pts` : enCurso ? `#${n} · en curso: tocá para seguir` : `Desafío #${n} · 3 minutos`;
       $('btn-diario-sub').dataset.amigos = '';
       if (!jugado && !enCurso) this.amigosJugaronHoy(n);
       $('btn-diario-estado').textContent = enCurso ? 'EN CURSO' : '';
@@ -2113,7 +2173,7 @@
         if ((pa.usados[k] || 0) >= CONFIG.limites[k]) { this.globo(k === 'pista' ? 'Ya usaste las 2 pistas de este piso' : 'Ese poder ya lo usaste en este piso', 'mal'); return; }
         if ((p.inventario[k] || 0) > 0) p.inventario[k] -= 1;
         else if (p.monedas >= CONFIG.precios[k]) { Estado.sumarMonedas(-CONFIG.precios[k]); Audio.moneda(); }
-        else { this.globo('Te faltan monedas', 'mal'); return; }
+        else { this.globo('Faltan unas monedas: se juntan jugando', 'mal'); return; }
       }
       if (pa.modo === 'arcade') pa.usados[k] = (pa.usados[k] || 0) + 1;
       Audio.poder();
@@ -2345,6 +2405,7 @@
     /** Después de preguntarle a Play: si canceló, hasta cuándo sigue (una vez); si se terminó, qué conserva (H). */
     revisarPase() {
       const p = Estado.perfil; if (!p || !window.WWCompras) return;
+      if (this.saludando()) { setTimeout(() => this.revisarPase(), 1500); return; }   // después del saludo de Silabo (bosque feliz, 29)
       const ps = this.pase(), e = WWCompras.estadoPase();
       if (e || this.tienePase()) {
         if (!ps.visto) { ps.visto = true; Estado.guardar(); }
@@ -2380,9 +2441,13 @@
         if (!r || r.error || r.auto || ps.venceAviso === e.expira) return;
         ps.venceAviso = e.expira; Estado.guardar();
         const dia = `${String(hasta.getDate()).padStart(2, '0')}/${String(hasta.getMonth() + 1).padStart(2, '0')}`;
-        this.modal(`<h3>${esc(T('TU PASE VENCE PRONTO'))}</h3><div class="modal-silabo" data-pose="happy" data-paleta="${CONFIG.trajeTemporada}"></div><p>${esc(T('Tu Pase va hasta el {f} y no se renueva solo.', { f: dia }))}</p><p>${esc(T('Cuando venza, lo sacás de nuevo desde Mi mago. Tus trajes y tu progreso siguen siendo tuyos.'))}</p>`, [
-          { texto: T('Entendido'), clase: 'btn-primario' },
-        ]);
+        const mostrar = () => {
+          if (this.saludando()) return setTimeout(mostrar, 1500);   // después del saludo de Silabo al que vuelve (bosque feliz, 29)
+          this.modal(`<h3>${esc(T('TU PASE VENCE PRONTO'))}</h3><div class="modal-silabo" data-pose="happy" data-paleta="${CONFIG.trajeTemporada}"></div><p>${esc(T('Tu Pase va hasta el {f} y no se renueva solo.', { f: dia }))}</p><p>${esc(T('Cuando venza, lo sacás de nuevo desde Mi mago. Tus trajes y tu progreso siguen siendo tuyos.'))}</p>`, [
+            { texto: T('Entendido'), clase: 'btn-primario' },
+          ]);
+        };
+        mostrar();
       }).catch(() => {});
     },
 
@@ -2783,7 +2848,7 @@
     },
     /** Sin prácticas: el desafío del día, el archivo y la Torre siguen; el Pase da práctica sin límite. */
     avisoPracticas() {
-      this.modal(`<h3>¡QUÉ RACHA!</h3><div class="modal-silabo" data-pose="sad"></div><p>Ya jugaste tus <b>${this.limitePracticas()} prácticas</b> de hoy. Mañana hay más.</p><p>Mientras tanto: el <b>desafío del día</b>, el archivo y la <b>Torre</b>. Con el <b>Pase de Mago</b> seguimos todo lo que quieras.</p>`, [
+      this.modal(`<h3>¡QUÉ RACHA!</h3><div class="modal-silabo" data-pose="happy"></div><p>Ya jugaste tus <b>${this.limitePracticas()} prácticas</b> de hoy. Mañana hay más.</p><p>Mientras tanto: el <b>desafío del día</b>, el archivo y la <b>Torre</b>. Con el <b>Pase de Mago</b> seguimos todo lo que quieras.</p>`, [
         { texto: 'Mañana sigo', clase: 'btn-secundario' },
         { texto: 'Ver el Pase', clase: 'btn-primario', accion: () => this.avisoPase() },
       ]);
@@ -2960,7 +3025,7 @@
         { k: 'pista', icono: WWIconos.html('pista'), nombre: 'Pista', desc: 'Muestra el principio de una palabra' },
         { k: 'tiempo', icono: WWIconos.html('arena'), nombre: 'Reloj de arena', desc: '+20 segundos' },
         { k: 'ojo', icono: WWIconos.html('ojo'), nombre: 'Ojo arcano', desc: 'Revela una palabra (vale la mitad)' },
-        { k: 'vela', icono: WWIconos.html('vela'), nombre: 'Vela de racha', desc: 'Si faltás un día al desafío, tu racha sigue', max: CONFIG.velasMax },
+        { k: 'vela', icono: WWIconos.html('vela'), nombre: 'Vela de racha', desc: 'Si un día no podés jugar, tu racha sigue', max: CONFIG.velasMax },
         { k: 'escudo', icono: WWIconos.html('escudo'), nombre: 'Escudo', desc: 'Los errores no cortan el combo' },
       ];
       cont.innerHTML = '';
@@ -3099,12 +3164,12 @@
         Audio.vida(); this.vineta('flash-rojo');
         this.magos.juego.animar('sad', 1500);
         if (pa.jefe) this.magos.jefe.animar('happy', 1500);
-        const falta = pa.jefe ? `Le quedaban ${pa.objetivo - pa.puntosPiso} HP.` : `Te faltaron ${pa.objetivo - pa.puntosPiso} pts para el objetivo.`;
-        const cab = pa.jefe ? `${esc(pa.nombreJefe.toUpperCase())} RESISTIÓ` : '¡SE ACABÓ EL TIEMPO!';
+        const falta = pa.jefe ? `Le quedaban ${pa.objetivo - pa.puntosPiso} HP.` : `Quedaste a ${pa.objetivo - pa.puntosPiso} pts del objetivo.`;
+        const cab = pa.jefe ? `${esc(pa.nombreJefe.toUpperCase())} RESISTIÓ` : 'SE NOS FUE EL TIEMPO';
         if (pa.arcade.vidas > 0) {
           // v2.55: perder todas las vidas manda al piso 1, así que la última se avisa
-          const ultima = pa.arcade.vidas === 1 ? `<p class="aviso-ultima">${esc(T(pa.arcade.cap ? 'Te queda una sola vida: si la perdés, el capítulo vuelve a empezar.' : 'Te queda una sola vida: si la perdés, volvés al piso 1.'))}</p>` : '';
-          this.modal(`<h3>${cab}</h3><div class="modal-silabo" data-pose="sad"></div><p>${falta} Te quedan ${WWIconos.html('corazon').repeat(pa.arcade.vidas)}.</p>${ultima}<p>Otra palabra, mismo piso.</p>`, [
+          const ultima = pa.arcade.vidas === 1 ? `<p class="aviso-ultima">${esc(T(pa.arcade.cap ? 'Te queda una vida. Tranqui: si se va, el capítulo vuelve a empezar.' : 'Te queda una vida. Tranqui: si se va, volvemos a subir desde el piso 1.'))}</p>` : '';
+          this.modal(`<h3>${cab}</h3><div class="modal-silabo" data-pose="sad"></div><p>${falta} Te quedan ${WWIconos.html('corazon').repeat(pa.arcade.vidas)}.</p>${ultima}<p>Probamos con otra palabra, mismo piso.</p>`, [
             { texto: 'Reintentar piso ' + pa.arcade.piso, clase: 'btn-primario', accion: () => this.nuevaPartida('arcade', { piso: pa.arcade.piso, continuar: true, usadas: pa.arcade.usadas, reintento: true, cap: pa.arcade.cap || undefined }) },
             { texto: T('Seguir después'), clase: 'btn-secundario', accion: () => { if (pa.arcade.cap) return this.cerrarCap(pa); pa.arcade.cerrada = true; this.irMenu(); } },
           ]);
@@ -3113,7 +3178,7 @@
         // sin vidas: la subida (o la tanda del capítulo) termina y la próxima arranca de cero
         this.sacudir(true);
         const repetido = pa.arcade.cap && this.capitulo(pa.arcade.cap).terminado;
-        this.modal(`<h3>${esc(T('¡SIN VIDAS!'))}</h3><div class="modal-silabo" data-pose="sad"></div><p>${falta}</p><p>${esc(T(repetido ? 'Se terminó esta vuelta. El capítulo ya es tuyo.' : pa.arcade.cap ? 'Se terminó la tanda: el capítulo vuelve a empezar desde el piso 1.' : 'Se terminó la subida: la próxima arranca en el piso 1. Lo que ya ganaste queda.'))}</p>`, [
+        this.modal(`<h3>${esc(T('BUENA VUELTA'))}</h3><div class="modal-silabo" data-pose="happy"></div><p>${falta}</p><p>${esc(T(repetido ? 'Se terminó esta vuelta. El capítulo ya es tuyo.' : pa.arcade.cap ? 'El capítulo vuelve a empezar desde el piso 1. Ahora ya conocés el camino.' : 'Lo que ganaste queda con vos. La próxima subida arranca en el piso 1 y te acompaño de nuevo.'))}</p>`, [
           { texto: T('Ver cómo me fue'), clase: 'btn-primario', accion: () => this.cerrarArcade(pa) },
         ]);
         return;
@@ -3135,8 +3200,11 @@
         monedas = pa.encontradas.length + rangoIdx * 4;
         p.diarios[K(this.hoy)] = { numero: pa.numero, palabra: pa.base, puntos: pa.puntos, pct: Math.round(pct * 10) / 10, rango: rango.nombre, encontradas: pa.encontradas.slice(), total: pa.total, totalPuntos: pa.totalPuntos, combo: pa.mejorCombo, fecha: this.hoy };
         p.enCurso = null;
+        const rachaAntes = p.racha || 0;
         const velasUsadas = Estado.registrarRacha(this.hoy);
-        if (velasUsadas) setTimeout(() => this.toast(`${WWIconos.html('vela')}<div><b>La vela salvó tu racha</b><br><small>Se ${velasUsadas > 1 ? `consumieron ${velasUsadas} velas` : 'consumió una vela'}. Racha: ${p.racha} días</small></div>`, 'logro'), 1200);
+        // bosque feliz (idea 17): la vela que se apagó y la racha que vuelve a empezar se dicen con cariño, sin contar días perdidos
+        if (velasUsadas) setTimeout(() => this.toast(`${WWIconos.html('vela')}<div><b>${esc(T('Una vela te cuidó la racha'))}</b><br><small>${esc(T(velasUsadas > 1 ? 'Se apagaron unas velas mientras no estabas. Tu racha sigue: {n} días' : 'Se apagó una vela mientras no estabas. Tu racha sigue: {n} días', { n: p.racha }))}</small></div>`, 'logro'), 1200);
+        else if (rachaAntes >= 2 && p.racha === 1) setTimeout(() => this.toast(`${WWIconos.html('llama')}<div><b>${esc(T('Empieza una racha nueva'))}</b><br><small>${esc(T('Lo que jugaste sigue siendo tuyo. Hoy prendemos otra llama.'))}</small></div>`), 1200);
         this.mision('diario', 1);
         if (window.WWRecordatorio) WWRecordatorio.jugo(this.hoy, p.racha);
         if (Ranking.activo()) {
@@ -3241,7 +3309,7 @@
       // el primer desafío: qué es la racha (antes lo explicaba el carrusel; v2.41). Un aviso largo: se cierra tocándolo
       if (r.modo === 'diario' && !(p.vistos && p.vistos.consejoRacha) && Object.keys(p.diarios).length <= 1) {
         p.vistos = Object.assign({}, p.vistos, { consejoRacha: true }); Estado.guardar();
-        setTimeout(() => { if (this.pantalla === 'p-resultado') this.toast(`${WWIconos.html('llama')} ${T('Volvé mañana: hay una palabra nueva para todos. Si venís todos los días, armás racha.')}`, null, () => {}); }, 2600);
+        setTimeout(() => { if (this.pantalla === 'p-resultado') this.toast(`${WWIconos.html('llama')} ${T('Mañana hay una palabra nueva para todos. Cada día que venís, tu racha crece.')}`, null, () => {}); }, 2600);
       }
       if (!r.guardado) { this._recPendiente = true; setTimeout(() => this.ofrecerRecordatorio(), 3200); }
       if (r.modo === 'diario' && !r.guardado) setTimeout(() => this.pedirResena() || this.invitarPractica(), 4000);
@@ -3917,6 +3985,8 @@
     async arrancarAmigos() {
       if (!window.WWAmigos || !WWAmigos.activo() || !Estado.perfil || this._arrancandoAmigos) return;
       if (this.partida && !this.partida.terminada) return;   // se prueba de nuevo al volver al menú
+      // mientras Silabo saluda al que vuelve (29), los avisos de amigos y retos esperan a que se vaya el globo
+      if (this.saludando()) { clearTimeout(this._tAmigos); this._tAmigos = setTimeout(() => this.arrancarAmigos(), 1500); return; }
       const clave = this.claveNube(), pend = WWAmigos.pendiente(), ult = this._amigosRevisado;
       if (!pend && ult && ult.clave === clave && ult.id === Ranking.miId(clave) && Date.now() - ult.t < 2 * 60000) return;
       this._arrancandoAmigos = true;
@@ -4231,7 +4301,7 @@
             const otro = pos === 0 ? todos[1] : todos[pos - 1];
             detalle = otro.puntos === r.puntos ? T('Empataste con {n}', { n: otro.nombre })
               : pos === 0 ? T('Le ganaste a {n} por {d}', { n: otro.nombre, d: r.puntos - otro.puntos })
-                : T('Te faltaron {d} para pasar a {n}', { n: otro.nombre, d: otro.puntos - r.puntos + 1 });
+                : T('A {d} de pasar a {n}', { n: otro.nombre, d: otro.puntos - r.puntos + 1 });
           }
           caja.innerHTML = `${WWIconos.html('amigos')}<div><b>${esc(titulo)}</b><small>${esc(detalle)}</small></div><button class="btn btn-secundario" id="res-ver-amigos">${esc(T('Ver'))}</button>`;
           caja.classList.remove('oculto');
@@ -4813,7 +4883,7 @@
         { t: 'MÁS LARGAS, MÁS PUNTOS', h: `<div class="tut-puntos"><span><b>3</b> letras <i>1</i></span><span><b>5</b> letras <i>4</i></span><span><b>7</b> letras <i>10</i></span><span class="oro">la palabra entera <i>+15</i></span></div><p>Si acertás seguido armás <b>combo</b>: desde la tercera, cada palabra vale más, hasta ×2.</p>` },
         { t: 'TRES FORMAS DE JUGAR', h: `<div class="tut-filas">${fila('calendario', 'Desafío diario', 'La misma palabra para todos, 3 minutos, una vez por día.')}${fila('torre', 'Torre Arcana', 'Subí piso por piso, vencé jefes y juntá monedas.')}${fila('vela', 'Práctica', 'Sin reloj y con pistas, para aprender.')}</div>` },
         { t: 'PODERES Y PISTAS', h: `<div class="tut-filas">${fila('pista', 'Pista', 'Te muestra cómo empieza una palabra que falta.')}${fila('arena', 'Reloj de arena', 'Suma 20 segundos.')}${fila('ojo', 'Ojo arcano', 'Revela una palabra entera (vale la mitad).')}${fila('escudo', 'Escudo', 'Un error no te corta el combo.')}</div><p>Están abajo de las letras. En la práctica son gratis; en la Torre se pagan con monedas. En el desafío del día no hay: es parejo para todos.</p>` },
-        { t: 'VOLVÉ CADA DÍA', h: `<div class="tut-filas">${fila('llama', 'Racha', 'Jugá el desafío todos los días.')}${fila('vela', 'Vela de racha', 'Si un día faltás, salva tu racha.')}${fila('estrella', 'Misiones', 'Tres por día, con monedas de premio.')}</div><button class="link-reglas" id="tut-reglas">Ver las reglas completas</button>` },
+        { t: 'UN RATITO CADA DÍA', h: `<div class="tut-filas">${fila('llama', 'Racha', 'Cada día que jugás el desafío, crece.')}${fila('vela', 'Vela de racha', 'Si un día no podés, te cuida la racha.')}${fila('estrella', 'Misiones', 'Tres por día, con monedas de premio.')}</div><button class="link-reglas" id="tut-reglas">Ver las reglas completas</button>` },
       ];
       const n = pasos.length;
       this.modal(`<div class="carrusel" id="carrusel"><div class="carrusel-pista" id="carrusel-pista">${pasos.map((s) => `<section class="carrusel-paso"><h3>${s.t}</h3><div class="tutorial-paso">${s.h}</div></section>`).join('')}</div></div>
@@ -5308,7 +5378,7 @@
         if (g.dicho !== 'enviar') { g.dicho = 'enviar'; this.globo(T('¡Eso! Ahora tocá Enviar')); }
       } else if (!obj.startsWith(sel)) {
         $('btn-borrar').classList.add('guia');
-        if (g.dicho !== 'desvio') { g.dicho = 'desvio'; this.globo(T('Esa no va. Tocá Borrar y seguí las que brillan'), 'mal'); }
+        if (g.dicho !== 'desvio') { g.dicho = 'desvio'; this.globo(T('Casi: tocá Borrar y seguí las que brillan'), 'mal'); }
       } else {
         if (g.dicho) { g.dicho = ''; this.globo(g.fase === 'guiada' ? T('Tocá las letras {w}', { w: this.letrasGuia() }) : T('Seguí las letras que brillan')); }
         const i = pa.fichas.findIndex((f) => f.l === obj[sel.length] && !f.usada);
@@ -5410,12 +5480,12 @@
     verVela() {
       const p = Estado.perfil, nv = p.inventario.vela || 0, precio = CONFIG.precios.vela, racha = Estado.rachaVigente(this.hoy);
       const lleno = nv >= CONFIG.velasMax;
-      this.modal(`<h3>VELA DE RACHA</h3><div class="vela-grande">${WWIconos.html('vela')}</div>
-        <p>Tu racha: <b>${racha} día${racha === 1 ? '' : 's'}</b>. Si un día no jugás el desafío, se consume una vela y la racha sigue.</p>
-        <p>Tenés <b>${nv} de ${CONFIG.velasMax}</b> velas · Cuesta ${WWIconos.html('moneda')}${precio} (tenés ${p.monedas}).</p>`, [
+      this.modal(`<h3>${esc(T('VELA DE RACHA'))}</h3><div class="vela-grande">${WWIconos.html('vela')}</div>
+        <p data-no-t>${T('Tu racha: {n}.', { n: `<b>${esc(T(racha === 1 ? '{n} día' : '{n} días', { n: racha }))}</b>` })} ${esc(T('Si un día no podés jugar el desafío, una vela se apaga por vos y la racha sigue.'))}</p>
+        <p data-no-t>${T('Tenés {a} de {b} velas · Cuesta {p} (tenés {m}).', { a: `<b>${nv}</b>`, b: `<b>${CONFIG.velasMax}</b>`, p: WWIconos.html('moneda') + precio, m: p.monedas })}</p>`, [
         { texto: 'Cerrar', clase: 'btn-secundario' },
         { texto: lleno ? 'Tenés el máximo' : `Comprar por ${precio}`, clase: 'btn-primario', accion: () => {
-          if (lleno || p.monedas < precio) { this.toast(lleno ? 'Ya tenés el máximo de velas' : 'Te faltan monedas'); return; }
+          if (lleno || p.monedas < precio) { this.toast(lleno ? 'Ya tenés el máximo de velas' : 'Faltan unas monedas: se juntan jugando'); return; }
           Estado.sumarMonedas(-precio); p.inventario.vela = nv + 1; Estado.guardar(); Audio.moneda();
           this.toast(`${WWIconos.html('vela')}<div><b>Vela encendida</b><br><small>Tu racha está protegida un día más</small></div>`, 'logro');
           this.irMenu();
@@ -5601,7 +5671,7 @@
       if (ahora - v.ultimo >= 8000) {
         v.ultimo = ahora; pa.deadline -= 3000;
         $('hud-tiempo').classList.remove('robado'); void $('hud-tiempo').offsetWidth; $('hud-tiempo').classList.add('robado');
-        Audio.borrar(); this.globo(T('La Ventisca te robó 3 segundos: ¡no te quedes quieto!'), 'mal');
+        Audio.borrar(); this.globo(T('La Ventisca sopló y se llevó 3 segundos'), 'mal');
       }
     },
 
@@ -5700,7 +5770,7 @@
       const tanda = this.tandaCap(id), sig = c.terminado ? 1 : tanda.avance + 1;
       const texto = c.terminado ? T('Ya lo terminaste. Podés jugarlo de nuevo: no suma monedas.')
         : primera ? `${T(C.historia)} ${T(C.ayudaTexto)}`
-          : sig === C.pisos ? T('Te falta el último: {j}.', { j: T(C.jefe) }) : sig === 1 && (c.mejorPiso || 0) > 0 ? T('Se acabaron las vidas: el capítulo vuelve a empezar.') : T('Vas por el piso {n} de {t}.', { n: sig, t: C.pisos });
+          : sig === C.pisos ? T('Te falta el último: {j}.', { j: T(C.jefe) }) : sig === 1 && (c.mejorPiso || 0) > 0 ? T('El capítulo vuelve a empezar: ya conocés el camino.') : T('Vas por el piso {n} de {t}.', { n: sig, t: C.pisos });
       this.modal(`<h3>${esc(T(C.n).toUpperCase())}</h3><div class="novedad-ilu">${WWCampanas.escena(id, !!c.terminado)}</div>${this.cartelCap(id, c.terminado ? C.pisos : sig - 1)}<p>${esc(texto)}</p><p class="cap-tanda">${c.terminado ? '' : WWIconos.html('corazon').repeat(tanda.vidas) + WWIconos.html('corazonVacio').repeat(CONFIG.arcade.vidas - tanda.vidas)}${this.estrellasDe(c) ? ` <span class="cap-estrellas">${WWIconos.html('estrella')} ${esc(T('{n} de {t} estrellas', { n: this.estrellasDe(c), t: C.pisos * 3 }))}</span>` : ''}</p>`, [
         { texto: c.terminado ? T('Jugar de nuevo') : sig === C.pisos ? T('Enfrentar {x}', { x: T(C.contra) }) : T('Jugar el piso {n}', { n: sig }), clase: 'btn-primario', accion: () => this.nuevaPartida('arcade', { cap: id, piso: sig, vidas: c.terminado ? CONFIG.arcade.vidas : tanda.vidas }) },
       ], { cerrar: true });
@@ -5750,7 +5820,7 @@
       this.ponerLugar(null);   // de vuelta al bosque (el fondo del capítulo no se queda en el libro)
       this.verCampanas();
       const sinVidas = a.vidas <= 0 && !this.capitulo(a.cap).terminado;
-      if (xp || sinVidas) this.toast(`<div><b>${xp ? `+${xp} XP` : esc(T(this.datosCap(a.cap).n))}</b>${sinVidas ? `<br><small>${esc(T('Se acabaron las vidas: el capítulo vuelve a empezar.'))}</small>` : ''}</div>`);
+      if (xp || sinVidas) this.toast(`<div><b>${xp ? `+${xp} XP` : esc(T(this.datosCap(a.cap).n))}</b>${sinVidas ? `<br><small>${esc(T('El capítulo vuelve a empezar: ya conocés el camino.'))}</small>` : ''}</div>`);
       this.anunciarLogros(nuevos);
     },
 

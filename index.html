@@ -25,7 +25,7 @@
 <link rel="apple-touch-icon" href="assets/img/icon-192x192.png">
 <link rel="preload" href="assets/fonts/fredoka-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/nunito-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/estilo.css?v=2.64.3">
+<link rel="stylesheet" href="css/estilo.css?v=2.64.4">
 </head>
 <body>
 
@@ -342,7 +342,7 @@
       <p><b>🧘 Práctica:</b> sin reloj, con pistas gratis. Para aprender palabras.</p>
       <p><b>👪 Familias:</b> el plural o la conjugación de una palabra que ya encontraste vale la mitad (gato → gatos, canto → cantaba).</p>
       <h3>Vela de racha</h3>
-      <p>Tocá tu racha en el menú para comprar una vela (60 monedas, hasta 2). Si un día no jugás el desafío, se consume una vela y la racha no se corta.</p>
+      <p>Tocá tu racha en el menú para comprar una vela (60 monedas, hasta 2). Si un día no podés jugar el desafío, una vela se apaga por vos y la racha sigue.</p>
       <h3>Misiones</h3>
       <p>Cada día hay tres misiones (las mismas para todos). Cada una da 15 monedas y 30 XP; las tres juntas, un bonus.</p>
       <h3>Poderes</h3>
@@ -369,7 +369,7 @@
       <p><b>🗼 Arcane Tower:</b> climb through four places (crystal cave, enchanted library, snowy peak and sky). Each floor is a word and a points goal with 75 seconds. You have 3 lives. Every 5 floors a <b>boss</b> is waiting: your words drain its life and you have 110 seconds to beat it. Each cleared floor gives coins (the Tower gives up to 150 a day).</p>
       <p><b>🧘 Practice:</b> no clock, free hints. To learn new words.</p>
       <h3>Streak candle</h3>
-      <p>Tap your streak on the home screen to buy a candle (60 coins, up to 2). If you skip the challenge one day, a candle burns out and your streak survives.</p>
+      <p>Tap your streak on the home screen to buy a candle (60 coins, up to 2). If you can't play the challenge one day, a candle burns for you and your streak goes on.</p>
       <h3>Quests</h3>
       <p>Every day there are three quests (the same for everyone). Each gives 15 coins and 30 XP; all three together, a bonus.</p>
       <h3>Powers</h3>
@@ -397,7 +397,7 @@
       <p><b>🗼 Torre Arcana:</b> suba por quatro lugares (caverna de cristais, biblioteca encantada, pico nevado e céu). Cada andar é uma palavra e uma meta de pontos com 75 segundos. Você tem 3 vidas. A cada 5 andares um <b>chefão</b> te espera: suas palavras tiram a vida dele e você tem 110 segundos para vencê-lo. Cada andar vencido dá moedas (a Torre dá até 150 por dia).</p>
       <p><b>🧘 Treino:</b> sem relógio, com dicas grátis. Para aprender palavras.</p>
       <h3>Vela da sequência</h3>
-      <p>Toque na sua sequência no início para comprar uma vela (60 moedas, até 2). Se um dia você não jogar o desafio, uma vela se apaga e a sequência não se quebra.</p>
+      <p>Toque na sua sequência no início para comprar uma vela (60 moedas, até 2). Se um dia você não puder jogar o desafio, uma vela se apaga por você e a sequência continua.</p>
       <h3>Missões</h3>
       <p>Todo dia há três missões (as mesmas para todos). Cada uma dá 15 moedas e 30 XP; as três juntas, um bônus.</p>
       <h3>Poderes</h3>
@@ -453,10 +453,10 @@
 <div id="toasts" aria-live="polite"></div>
 <div id="modal" class="modal oculto"><div class="modal-caja" id="modal-caja" role="dialog" aria-modal="true"></div></div>
 
-<script src="js/reportes.js?v=2.64.3"></script>
-<script src="js/i18n.js?v=2.64.3"></script>
-<script src="js/i18n-en.js?v=2.64.3"></script>
-<script src="js/i18n-pt.js?v=2.64.3"></script>
+<script src="js/reportes.js?v=2.64.4"></script>
+<script src="js/i18n.js?v=2.64.4"></script>
+<script src="js/i18n-en.js?v=2.64.4"></script>
+<script src="js/i18n-pt.js?v=2.64.4"></script>
 <script>
   // si un archivo no llegó (la página nueva bajó pero sus scripts no, por la señal), se reintenta una vez sola;
   // si tampoco, se avisa en vez de quedar la pantalla en blanco
@@ -472,29 +472,29 @@
   };
   if (!window.WWI18n) WWFalla();
   // diccionario, desafíos y totales del idioma elegido
-  else for (const n of ['diccionario', 'desafios', 'totales', 'torre', 'capitulos']) document.write('<script src="' + WWI18n.datos + n + '.js?v=2.64.3"><\/script>');
+  else for (const n of ['diccionario', 'desafios', 'totales', 'torre', 'capitulos']) document.write('<script src="' + WWI18n.datos + n + '.js?v=2.64.4"><\/script>');
 </script>
-<script src="js/motor.js?v=2.64.3"></script>
-<script src="js/silabo.js?v=2.64.3"></script>
-<script src="js/iconos.js?v=2.64.3"></script>
-  <script src="js/logros-iconos.js?v=2.64.3"></script>
-<script src="js/mago.js?v=2.64.3"></script>
-<script src="js/mapa.js?v=2.64.3"></script>
-<script src="js/escena.js?v=2.64.3"></script>
-<script src="js/vida.js?v=2.64.3"></script>
-<script src="js/audio.js?v=2.64.3"></script>
-<script src="js/logros.js?v=2.64.3"></script>
-<script src="js/estado.js?v=2.64.3"></script>
-<script src="js/ranking.js?v=2.64.3"></script>
-<script src="js/amigos.js?v=2.64.3"></script>
-<script src="js/retos.js?v=2.64.3"></script>
-<script src="js/compras.js?v=2.64.3"></script>
-<script src="js/cuenta.js?v=2.64.3"></script>
-<script src="js/recordatorio.js?v=2.64.3"></script>
-<script src="js/metricas.js?v=2.64.3"></script>
-<script src="js/tarjeta.js?v=2.64.3"></script>
-<script src="js/elenco.js?v=2.64.3"></script>
-<script src="js/campanas.js?v=2.64.3"></script>
-<script src="js/app.js?v=2.64.3"></script>
+<script src="js/motor.js?v=2.64.4"></script>
+<script src="js/silabo.js?v=2.64.4"></script>
+<script src="js/iconos.js?v=2.64.4"></script>
+  <script src="js/logros-iconos.js?v=2.64.4"></script>
+<script src="js/mago.js?v=2.64.4"></script>
+<script src="js/mapa.js?v=2.64.4"></script>
+<script src="js/escena.js?v=2.64.4"></script>
+<script src="js/vida.js?v=2.64.4"></script>
+<script src="js/audio.js?v=2.64.4"></script>
+<script src="js/logros.js?v=2.64.4"></script>
+<script src="js/estado.js?v=2.64.4"></script>
+<script src="js/ranking.js?v=2.64.4"></script>
+<script src="js/amigos.js?v=2.64.4"></script>
+<script src="js/retos.js?v=2.64.4"></script>
+<script src="js/compras.js?v=2.64.4"></script>
+<script src="js/cuenta.js?v=2.64.4"></script>
+<script src="js/recordatorio.js?v=2.64.4"></script>
+<script src="js/metricas.js?v=2.64.4"></script>
+<script src="js/tarjeta.js?v=2.64.4"></script>
+<script src="js/elenco.js?v=2.64.4"></script>
+<script src="js/campanas.js?v=2.64.4"></script>
+<script src="js/app.js?v=2.64.4"></script>
 </body>
 </html>
