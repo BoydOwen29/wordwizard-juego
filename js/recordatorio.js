@@ -67,6 +67,10 @@
       if (!ok) return 'error';
       const r = leer(); r.on = true; r.hora = h; r.preguntado = true; escribir(r);
       await guardarDatos();
+      // Si ya jugó el desafío de hoy (lo normal: se ofrece al terminarlo), avisarle al servidor; si no, esa misma noche
+      // le llegaba "¿Jugás el desafío de hoy?" habiéndolo jugado (v2.64.6). El servidor ignora fechas viejas.
+      const ult = (leer().datos || {}).ultimoDiario;
+      if (ult) await rpc('push_jugo', { p_endpoint: sub.endpoint, p_fecha: ult });
       return 'ok';
     } catch (e) { return 'error'; }
   }
