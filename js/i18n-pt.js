@@ -217,7 +217,7 @@ window.WWI18n && WWI18n.registrar('pt', {   // si i18n.js no llegó, index.html 
   'Racha': 'Sequência',
   'Misiones': 'Missões', 'Tres por día, con monedas de premio.': 'Três por dia, com moedas de prêmio.',
   'Ver las reglas completas': 'Ver as regras completas', '¡A jugar!': 'Bora jogar!', 'Siguiente': 'Próximo',
-  'CÓMO JUGAR': 'COMO JOGAR', '¡Uh-uuh!': 'Uh-uuh!', '¡Palabra extra!': 'Palavra extra!', 'PALABRAS EXTRA': 'PALAVRAS EXTRAS', '+{n} extra': '+{n} extra', '{a}/{b} +{c}': '{a}/{b} +{c}', 'Saltar': 'Pular', 'Todavía nada. ¡A jugar!': 'Nada ainda. Bora jogar!',
+  'CÓMO JUGAR': 'COMO JOGAR', '¡Uh-uuh!': 'Uh-uuh!', '¡Palabra extra!': 'Palavra extra!', 'PALABRAS EXTRA': 'PALAVRAS EXTRAS', '+{n} extra': '+{n} extra', '{a}/{b} +{c}': '{a}/{b} +{c}', '{a}/{b} de las {n}': '{a}/{b} · {n}', '{a}/{b} de la {n}': '{a}/{b} · {n}', '{a}/{b} del {n}': '{a}/{b} · {n}', 'Saltar': 'Pular', 'Todavía nada. ¡A jugar!': 'Nada ainda. Bora jogar!',
   'Rangos alcanzados': 'Níveis alcançados', '🧙 En total': '🧙 No total', 'Palabras por largo': 'Palavras por tamanho',
   '🕯️ Aprendiz': '🕯️ Aprendiz', '📜 Iniciado': '📜 Iniciado', '✨ Conjurador': '✨ Conjurador', '🔮 Hechicero': '🔮 Feiticeiro',
   '🧙 Mago': '🧙 Mago', '⚡ Archimago': '⚡ Arquimago', '🌟 Leyenda': '🌟 Lenda', '👑 Omnisciente': '👑 Onisciente',

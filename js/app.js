@@ -66,7 +66,7 @@
   const $ = (id) => document.getElementById(id);
 
   const CONFIG = {
-    version: '2.64.6',
+    version: '2.64.7',
     diario: { tiempo: 180 },
     arcade: { tiempo: 75, tiempoJefe: 110, vidas: 3 },
     monedasEstrella: 3,   // v2.55: cada estrella nueva de un piso (Torre y capítulos), dentro del tope diario de la Torre
@@ -1453,7 +1453,7 @@
           p.stats.misiones = (p.stats.misiones || 0) + 1;
           Estado.sumarMonedas(WW.RECOMPENSA_MISION.monedas);
           Estado.sumarXp(WW.RECOMPENSA_MISION.xp);
-          setTimeout(() => { Audio.mision(); this.toast(`<span>${iconoMision(x)}</span><div><b>Misión cumplida</b><br><small>${esc(x.texto)} · +${WW.RECOMPENSA_MISION.monedas} ${WWIconos.html('moneda')} +${WW.RECOMPENSA_MISION.xp} XP</small></div>`, 'logro'); }, 400);
+          setTimeout(() => { Audio.mision(); this.toast(`<span>${iconoMision(x)}</span><div><b>Misión cumplida</b><br><small><span>${esc(x.texto)}</span> · +${WW.RECOMPENSA_MISION.monedas} ${WWIconos.html('moneda')} +${WW.RECOMPENSA_MISION.xp} XP</small></div>`, 'logro'); }, 400);
         }
       }
       if (cambio && !m.bonus && m.lista.filter((x) => !x.temporada).every((x) => x.hecha)) {

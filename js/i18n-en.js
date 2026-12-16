@@ -217,7 +217,7 @@ window.WWI18n && WWI18n.registrar('en', {   // si i18n.js no llegó, index.html 
   'Racha': 'Streak',
   'Misiones': 'Quests', 'Tres por día, con monedas de premio.': 'Three a day, with coin rewards.',
   'Ver las reglas completas': 'See the full rules', '¡A jugar!': "Let's play!", 'Siguiente': 'Next',
-  'CÓMO JUGAR': 'HOW TO PLAY', '¡Uh-uuh!': 'Hoo-hoo!', '¡Palabra extra!': 'Bonus word!', 'PALABRAS EXTRA': 'BONUS WORDS', '+{n} extra': '+{n} bonus', '{a}/{b} +{c}': '{a}/{b} +{c}', 'Saltar': 'Skip', 'Todavía nada. ¡A jugar!': 'Nothing yet. Go play!',
+  'CÓMO JUGAR': 'HOW TO PLAY', '¡Uh-uuh!': 'Hoo-hoo!', '¡Palabra extra!': 'Bonus word!', 'PALABRAS EXTRA': 'BONUS WORDS', '+{n} extra': '+{n} bonus', '{a}/{b} +{c}': '{a}/{b} +{c}', '{a}/{b} de las {n}': '{a}/{b} · {n}', '{a}/{b} de la {n}': '{a}/{b} · {n}', '{a}/{b} del {n}': '{a}/{b} · {n}', 'Saltar': 'Skip', 'Todavía nada. ¡A jugar!': 'Nothing yet. Go play!',
   'Rangos alcanzados': 'Ranks reached', '🧙 En total': '🧙 Overall', 'Palabras por largo': 'Words by length',
   '🕯️ Aprendiz': '🕯️ Apprentice', '📜 Iniciado': '📜 Initiate', '✨ Conjurador': '✨ Conjurer', '🔮 Hechicero': '🔮 Sorcerer',
   '🧙 Mago': '🧙 Wizard', '⚡ Archimago': '⚡ Archmage', '🌟 Leyenda': '🌟 Legend', '👑 Omnisciente': '👑 Omniscient',
