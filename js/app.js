@@ -66,7 +66,7 @@
   const $ = (id) => document.getElementById(id);
 
   const CONFIG = {
-    version: '2.64.7',
+    version: '2.64.8',
     diario: { tiempo: 180 },
     arcade: { tiempo: 75, tiempoJefe: 110, vidas: 3 },
     monedasEstrella: 3,   // v2.55: cada estrella nueva de un piso (Torre y capítulos), dentro del tope diario de la Torre
@@ -194,6 +194,9 @@
       this.temporada = WW.temporadaDe(new Date());
       if (window.WWEscena && this.temporada) WWEscena.temporada = this.temporada.escena;
       if (this.temporada && this.temporada.color) { const r = document.documentElement.style; r.setProperty('--temp', this.temporada.color); r.setProperty('--temp-osc', this.temporada.oscuro || this.temporada.color); }
+      // lo de la temporada en Silabo (la bufanda de las Fiestas) y en la interfaz (body.temporada-fiestas: el acebo del botón)
+      if (this.temporada && this.temporada.mago) for (const k of ['titulo', 'menu', 'juego', 'resultado']) this.magos[k].setTemporada(this.temporada.mago);
+      if (this.temporada) document.body.classList.add('temporada-' + this.temporada.id);
       if (window.WWEscena) { WWEscena.montar($('esc-atras'), $('esc-frente'), 'bosque'); WWEscena.intro(() => setTimeout(() => this.magos.titulo.animar('happy', 900), 2300)); }
       if (window.WWVida) { WWVida.montar($('vida'), $('fondo')); this.pintarVida(); }   // la primera pantalla no pasa por mostrar(): sin esto la araña y la luna arrancaban dormidas
       const logo = document.querySelector('#p-titulo .logo-titulo');
@@ -5229,7 +5232,7 @@
       }, 5500);
       const tormenta = () => {
         setTimeout(tormenta, 40000 + Math.random() * 35000);
-        if (QUIETO || document.hidden || !enTitulo() || this.lugar || !window.WWEscena) return;
+        if (QUIETO || document.hidden || !enTitulo() || this.lugar || !window.WWEscena || document.querySelector('.esc-trineo')) return;
         WWEscena.tormenta((x, y) => {
           if (!enTitulo()) return;
           Audio.trueno();
@@ -5239,6 +5242,24 @@
         });
       };
       setTimeout(tormenta, 11000);
+      // Navidad (v2.64.8, lab/navidad.html): el trineo cruza el cielo cada 40 a 90 s mientras la temporada lo diga
+      // (WW.trineoDe: hasta el 25/12; la noche del 24, cada 20 a 40 s). Solo en el título y el inicio; Silabo lo mira y saluda.
+      const trineo = () => {
+        const n = WW.trineoDe ? WW.trineoDe(new Date()) : 0;
+        setTimeout(trineo, n === 2 ? 20000 + Math.random() * 20000 : 40000 + Math.random() * 50000);
+        if (!n || QUIETO || document.hidden || !enTitulo() || this.lugar || !window.WWEscena || !WWEscena.trineo || WWEscena._tormenta) return;
+        const titulo = this.pantalla === 'p-titulo';
+        WWEscena.trineo({
+          // en el título, alto por delante de la luna; en el inicio, entre las nubes (arriba está la rama de la araña)
+          alto: titulo ? .11 + Math.random() * .03 : .26 + Math.random() * .05,
+          alPasar: (x, y) => {
+            if (!enTitulo()) return;
+            const m = this.pantalla === 'p-titulo' ? this.magos.titulo : this.magos.menu;
+            if (m && m.estado === 'idle') { m.mirar(x, y); m.animar('saludo', 1100); }
+          },
+        });
+      };
+      setTimeout(trineo, 7000);
     },
 
     /** Silabo atento: mira el puntero, reacciona al tocarlo, se duerme y da consejos si no jugás. */

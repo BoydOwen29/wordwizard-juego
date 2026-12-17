@@ -68,6 +68,8 @@
         adorno: (PALETAS[this.paleta] || {}).adorno,
         estilo: (PALETAS[this.paleta] || {}).estilo,
       });
+      // de temporada (Fiestas, v2.64.8): bufanda sobre cualquier traje que no traiga una propia (setTemporada)
+      if (this.bufanda && !(o.estilo && o.estilo.bufanda)) o.estilo = Object.assign({}, o.estilo, { bufanda: this.bufanda });
       this.dibujo.innerHTML = D.mago(o);
       this.nariz = this.dibujo.querySelector('.nariz');
       this.cabeza = this.dibujo.querySelector('.cabeza');
@@ -79,6 +81,8 @@
     setPaleta(nombre) { if (nombre === this.paleta) return; this.paleta = PALETAS[nombre] ? nombre : 'turquesa'; this.render(); }
     setNivel(n) { const e = etapaPorNivel(n); if (e !== this.etapa) { this.etapa = e; this.render(); } }
     setEtapa(e) { this.etapa = Math.max(0, Math.min(3, e)); this.render(); }
+    /** Lo que la temporada le agrega (hoy, solo la bufanda de las Fiestas: [color, raya]). Sin datos, nada. */
+    setTemporada(t) { const b = (t && t.bufanda) || null; if (String(b) === String(this.bufanda || null)) return; this.bufanda = b; this.render(); }
 
     /** El combo estira la varita un rato; se encoge sola si no hay aciertos. */
     setCombo(n) {

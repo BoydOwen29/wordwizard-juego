@@ -288,8 +288,10 @@
     { id: 'ceibo', nombre: 'Primavera del Ceibo', desde: '2026-10-12', hasta: '2026-11-30', escena: { medio: 3, suelo: 8 }, flores: 20, premio: 300,
       pieza: 'Flor de ceibo', unidad: 'flor', piezas: 'flores', de: 'de la', fin: '¡Completaste la primavera!', icono: 'ceibo', color: '#c9485b', oscuro: '#a33849', traje: 'ceibo' },
     // 07/12/2026 (Owen): Fiestas hasta Reyes y el Jacarandá en enero (lab/temporada-verano.html)
-    { id: 'fiestas', nombre: 'Fiestas del Bosque', desde: '2026-12-08', hasta: '2027-01-06', escena: { guirnalda: true, estrellas: 2 }, flores: 15, premio: 300,
-      pieza: 'Estrellita', unidad: 'estrellita', piezas: 'estrellitas', de: 'de las', fin: '¡Completaste las Fiestas!', icono: 'estrella', color: '#d9534a', oscuro: '#b23a3a', traje: 'navidad' },
+    { id: 'fiestas', nombre: 'Fiestas del Bosque', desde: '2026-12-08', hasta: '2027-01-06', escena: { guirnalda: true, estrellas: 2, nieve: true, copos: 24, estrellaGrande: true, regalos: 3 }, flores: 15, premio: 300,
+      pieza: 'Estrellita', unidad: 'estrellita', piezas: 'estrellitas', de: 'de las', fin: '¡Completaste las Fiestas!', icono: 'estrella', color: '#d9534a', oscuro: '#b23a3a', traje: 'navidad',
+      // 16/12/2026 (Owen, lab/navidad.html, B + regalitos): el trineo de Papá Noel cruza el cielo hasta Navidad; la noche del 24, más seguido
+      trineo: { hasta: '2026-12-25', nochebuena: '2026-12-24' }, mago: { bufanda: ['#d9534a', '#f3f6ee'] } },
     { id: 'jacaranda', nombre: 'Verano del Jacarandá', desde: '2027-01-07', hasta: '2027-02-28', escena: { arbol: 'jacaranda', medio: 3, cerca: 2, petalos: 12, suelo: 10 }, flores: 20, premio: 300,
       pieza: 'Flor de jacarandá', unidad: 'flor', piezas: 'flores', de: 'del', fin: '¡Completaste el verano!', icono: 'jacaranda', color: '#8a72cc', oscuro: '#6a54a8', traje: 'jacaranda' },
   ];
@@ -301,6 +303,12 @@
   function temporadaDe(fecha) {
     const c = claveDia(fecha || new Date());
     return TEMPORADAS.find((t) => c >= t.desde && c <= t.hasta) || null;
+  }
+  /** El trineo de las Fiestas: 0 no pasa, 1 pasa cada tanto, 2 es Nochebuena (desde las 19, más seguido). */
+  function trineoDe(fecha) {
+    const d = fecha || new Date(), t = temporadaDe(d), tr = t && t.trineo, c = claveDia(d);
+    if (!tr || c > tr.hasta) return 0;
+    return c === tr.nochebuena && d.getHours() >= 19 ? 2 : 1;
   }
 
   /**
@@ -345,7 +353,7 @@
     claveDia, numeroDia, palabraDelDia,
     puntosPalabra, totalPosible, rangoPorPct, siguienteRango,
     xpParaNivel, nivelPorXp, tituloNivel,
-    PLANTILLAS_MISIONES, RECOMPENSA_MISION, BONUS_TODAS_MISIONES, misionesDelDia, TEMPORADAS, temporadaDe, temporadaVigente,
+    PLANTILLAS_MISIONES, RECOMPENSA_MISION, BONUS_TODAS_MISIONES, misionesDelDia, TEMPORADAS, temporadaDe, temporadaVigente, trineoDe,
     esPisoJefe, nombreJefe,
     Diccionario,
   };

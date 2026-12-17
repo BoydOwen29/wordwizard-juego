@@ -25,7 +25,7 @@
 <link rel="apple-touch-icon" href="assets/img/icon-192x192.png">
 <link rel="preload" href="assets/fonts/fredoka-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/nunito-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/estilo.css?v=2.64.7">
+<link rel="stylesheet" href="css/estilo.css?v=2.64.8">
 </head>
 <body>
 
@@ -102,6 +102,7 @@
       <button class="inicio-hecho oculto" id="inicio-hecho"><i class="ic" data-ic="calendario"></i><span id="inicio-hecho-txt">Desafío hecho</span><b id="inicio-hecho-pts"></b></button>
       <button class="tarjeta-reto oculto" id="btn-retar-inicio"><i class="ic" data-ic="amigos"></i><span><b>Retá a un amigo</b><small>Ya jugaste el de hoy. ¿Alguien te gana?</small></span></button>
       <button class="btn-desafio" id="btn-diario">
+        <svg class="acebo" aria-hidden="true" viewBox="-24 -20 48 40" xmlns="http://www.w3.org/2000/svg"><path d="M-2 2 C-6 -6 -14 -10 -22 -8 C-20 -5 -22 -2 -19 0 C-21 3 -18 5 -16 6 C-12 9 -6 7 -2 2Z" fill="#2f6b4a" stroke="#16262c" stroke-width="2.6" stroke-linejoin="round"/><path d="M-4 1 C-9 -3 -14 -5 -18 -5" stroke="#4f8a5f" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M2 2 C6 -6 14 -10 22 -8 C20 -5 22 -2 19 0 C21 3 18 5 16 6 C12 9 6 7 2 2Z" fill="#24543a" stroke="#16262c" stroke-width="2.6" stroke-linejoin="round"/><path d="M4 1 C9 -3 14 -5 18 -5" stroke="#3f7a52" stroke-width="1.8" fill="none" stroke-linecap="round"/><circle cx="-3" cy="6" r="4.4" fill="#d9534a" stroke="#16262c" stroke-width="2.2"/><circle cx="4" cy="7" r="4.4" fill="#d9534a" stroke="#16262c" stroke-width="2.2"/><circle cx="0.5" cy="0" r="4.4" fill="#e0584f" stroke="#16262c" stroke-width="2.2"/><circle cx="-1" cy="-1.4" r="1.3" fill="#fff" opacity=".8"/><circle cx="-4.6" cy="4.6" r="1.2" fill="#fff" opacity=".7"/></svg>
         <i class="ic" data-ic="calendario"></i>
         <span class="btn-desafio-texto"><b id="btn-diario-titulo">Jugar el desafío</b><small id="btn-diario-sub">Desafío #1 · 3 minutos</small></span>
         <span class="btn-menu-estado" id="btn-diario-estado"></span>
@@ -453,10 +454,10 @@
 <div id="toasts" aria-live="polite"></div>
 <div id="modal" class="modal oculto"><div class="modal-caja" id="modal-caja" role="dialog" aria-modal="true"></div></div>
 
-<script src="js/reportes.js?v=2.64.7"></script>
-<script src="js/i18n.js?v=2.64.7"></script>
-<script src="js/i18n-en.js?v=2.64.7"></script>
-<script src="js/i18n-pt.js?v=2.64.7"></script>
+<script src="js/reportes.js?v=2.64.8"></script>
+<script src="js/i18n.js?v=2.64.8"></script>
+<script src="js/i18n-en.js?v=2.64.8"></script>
+<script src="js/i18n-pt.js?v=2.64.8"></script>
 <script>
   // si un archivo no llegó (la página nueva bajó pero sus scripts no, por la señal), se reintenta una vez sola;
   // si tampoco, se avisa en vez de quedar la pantalla en blanco
@@ -472,29 +473,29 @@
   };
   if (!window.WWI18n) WWFalla();
   // diccionario, desafíos y totales del idioma elegido
-  else for (const n of ['diccionario', 'desafios', 'totales', 'torre', 'capitulos']) document.write('<script src="' + WWI18n.datos + n + '.js?v=2.64.7"><\/script>');
+  else for (const n of ['diccionario', 'desafios', 'totales', 'torre', 'capitulos']) document.write('<script src="' + WWI18n.datos + n + '.js?v=2.64.8"><\/script>');
 </script>
-<script src="js/motor.js?v=2.64.7"></script>
-<script src="js/silabo.js?v=2.64.7"></script>
-<script src="js/iconos.js?v=2.64.7"></script>
-  <script src="js/logros-iconos.js?v=2.64.7"></script>
-<script src="js/mago.js?v=2.64.7"></script>
-<script src="js/mapa.js?v=2.64.7"></script>
-<script src="js/escena.js?v=2.64.7"></script>
-<script src="js/vida.js?v=2.64.7"></script>
-<script src="js/audio.js?v=2.64.7"></script>
-<script src="js/logros.js?v=2.64.7"></script>
-<script src="js/estado.js?v=2.64.7"></script>
-<script src="js/ranking.js?v=2.64.7"></script>
-<script src="js/amigos.js?v=2.64.7"></script>
-<script src="js/retos.js?v=2.64.7"></script>
-<script src="js/compras.js?v=2.64.7"></script>
-<script src="js/cuenta.js?v=2.64.7"></script>
-<script src="js/recordatorio.js?v=2.64.7"></script>
-<script src="js/metricas.js?v=2.64.7"></script>
-<script src="js/tarjeta.js?v=2.64.7"></script>
-<script src="js/elenco.js?v=2.64.7"></script>
-<script src="js/campanas.js?v=2.64.7"></script>
-<script src="js/app.js?v=2.64.7"></script>
+<script src="js/motor.js?v=2.64.8"></script>
+<script src="js/silabo.js?v=2.64.8"></script>
+<script src="js/iconos.js?v=2.64.8"></script>
+  <script src="js/logros-iconos.js?v=2.64.8"></script>
+<script src="js/mago.js?v=2.64.8"></script>
+<script src="js/mapa.js?v=2.64.8"></script>
+<script src="js/escena.js?v=2.64.8"></script>
+<script src="js/vida.js?v=2.64.8"></script>
+<script src="js/audio.js?v=2.64.8"></script>
+<script src="js/logros.js?v=2.64.8"></script>
+<script src="js/estado.js?v=2.64.8"></script>
+<script src="js/ranking.js?v=2.64.8"></script>
+<script src="js/amigos.js?v=2.64.8"></script>
+<script src="js/retos.js?v=2.64.8"></script>
+<script src="js/compras.js?v=2.64.8"></script>
+<script src="js/cuenta.js?v=2.64.8"></script>
+<script src="js/recordatorio.js?v=2.64.8"></script>
+<script src="js/metricas.js?v=2.64.8"></script>
+<script src="js/tarjeta.js?v=2.64.8"></script>
+<script src="js/elenco.js?v=2.64.8"></script>
+<script src="js/campanas.js?v=2.64.8"></script>
+<script src="js/app.js?v=2.64.8"></script>
 </body>
 </html>

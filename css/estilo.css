@@ -1888,3 +1888,20 @@ body.lugar-pradera #p-juego .hud, body.lugar-pradera #p-juego .progreso, body.lu
 @keyframes saludoEntra { from { opacity: 0; transform: translateX(-4%) translateY(10px) scale(.7); } }
 @keyframes saludoSale { to { opacity: 0; transform: translateX(-4%) translateY(-8px) scale(.9); } }
 @media (prefers-reduced-motion: reduce) { .saludo-vuelta, .saludo-vuelta.sale { animation-duration: .01s; } }
+
+/* ---------- v2.64.8 · Navidad (lab/navidad.html, B + regalitos): el trineo que cruza el cielo y el acebo del botón */
+.esc-trineo { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; }
+.esc-trineo svg { display: block; width: 100%; height: auto; overflow: visible; }
+.trineo-reno .pata-a, .trineo-reno .pata-b { animation: .46s steps(1) infinite; animation-delay: var(--f, 0s); }
+.trineo-reno .pata-a { animation-name: galopeA; }
+.trineo-reno .pata-b { animation-name: galopeB; opacity: 0; }
+@keyframes galopeA { 0% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes galopeB { 0% { opacity: 0; } 50% { opacity: 1; } }
+.esc-chispa { position: absolute; left: 0; top: 0; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: #fff1bf; box-shadow: 0 0 5px 2px rgba(255,241,191,.45); pointer-events: none; animation: chispaTrineo var(--t, 1.3s) ease-out forwards; }
+.esc-chispa.estrellita { width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 0; background: #f2c66d; box-shadow: none; clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); }
+@keyframes chispaTrineo { from { transform: translate(var(--x), var(--y)) scale(1); opacity: 1; } to { transform: translate(var(--x), calc(var(--y) + 16px)) scale(.2); opacity: 0; } }
+body.jugando .esc-trineo, body.jugando .esc-chispa { display: none; }
+@media (prefers-reduced-motion: reduce) { .esc-trineo, .esc-chispa { display: none; } }
+.btn-desafio { position: relative; }
+.btn-desafio .acebo { display: none; position: absolute; right: -8px; top: -14px; width: 46px; height: 40px; pointer-events: none; transform: rotate(12deg); }
+body.temporada-fiestas .btn-desafio .acebo { display: block; }

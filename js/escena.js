@@ -175,6 +175,59 @@
     return out;
   }
 
+  // NAVIDAD: regalito (caja, tapa, cinta y moño), con el contorno de todo el bosque
+  function regalo(x, y, w, h, col, cinta, sw) {
+    const s = sw || 1.6, tapa = Math.max(3, h * .26);
+    return `<g>${P(`M${n1(x - w / 2)} ${n1(y)} V${n1(y - h + tapa)} H${n1(x + w / 2)} V${n1(y)}Z`, col, s)}` +
+      `<rect x="${n1(x + w * .18)}" y="${n1(y - h + tapa)}" width="${n1(w * .32)}" height="${n1(h - tapa)}" fill="${L}" opacity=".16"/>` +
+      `<rect x="${n1(x - w * .09)}" y="${n1(y - h + tapa)}" width="${n1(w * .18)}" height="${n1(h - tapa)}" fill="${cinta}"/>` +
+      P(`M${n1(x - w * .58)} ${n1(y - h + tapa)} V${n1(y - h)} H${n1(x + w * .58)} V${n1(y - h + tapa)}Z`, col, s) +
+      `<rect x="${n1(x - w * .09)}" y="${n1(y - h)}" width="${n1(w * .18)}" height="${n1(tapa)}" fill="${cinta}"/>` +
+      P(`M${n1(x)} ${n1(y - h)} C${n1(x - w * .5)} ${n1(y - h - h * .45)} ${n1(x - w * .55)} ${n1(y - h + 1)} ${n1(x)} ${n1(y - h)} C${n1(x + w * .55)} ${n1(y - h + 1)} ${n1(x + w * .5)} ${n1(y - h - h * .45)} ${n1(x)} ${n1(y - h)}Z`, cinta, s * .8) + '</g>';
+  }
+  const REGALOS = [['#d9534a', '#f2c66d'], ['#2f7f7a', '#f3f6ee'], ['#f2c66d', '#d9534a'], ['#7a66c9', '#f2c66d'], ['#f3f6ee', '#d9534a']];
+
+  // NAVIDAD: el trineo con dos renos, mirando a la derecha (viewBox 0 0 230 80). Genérico, nuestro trazo: el que
+  // maneja es un bulto rojo con gorro y barba (no un personaje de ninguna marca) y los renos no tienen nariz roja.
+  function trineo(conChispas) {
+    const s = (d, fill, w) => `<path d="${d}" fill="${fill}" stroke="${L}" stroke-width="${w || 4}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    const linea = (d, col, w) => `<path d="${d}" stroke="${L}" stroke-width="${w + 3}" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" stroke="${col}" stroke-width="${w}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+    const reno = (x, y, fase) => {
+      // patas en dos poses que se alternan (galope en el aire): .pata-a y .pata-b
+      const patasA = `M${x - 9} ${y + 4} L${x - 20} ${y + 12} M${x - 6} ${y + 5} L${x - 15} ${y + 15} M${x + 8} ${y + 4} L${x + 19} ${y + 9} M${x + 11} ${y + 3} L${x + 21} ${y + 3}`;
+      const patasB = `M${x - 9} ${y + 4} L${x - 13} ${y + 16} M${x - 6} ${y + 5} L${x - 4} ${y + 17} M${x + 8} ${y + 4} L${x + 10} ${y + 16} M${x + 11} ${y + 3} L${x + 15} ${y + 14}`;
+      return `<g class="trineo-reno" style="--f:${fase}s">
+        <g class="pata-a">${linea(patasA, '#6e4630', 3.2)}</g><g class="pata-b">${linea(patasB, '#6e4630', 3.2)}</g>
+        ${s(`M${x - 17} ${y - 1} C${x - 22} ${y - 6} ${x - 22} ${y - 9} ${x - 18} ${y - 8}`, '#f3f6ee', 3)}
+        ${s(`M${x - 16} ${y} C${x - 16} ${y - 8} ${x + 10} ${y - 10} ${x + 14} ${y - 3} C${x + 16} ${y + 4} ${x - 12} ${y + 8} ${x - 16} ${y}Z`, '#8a5a3c')}
+        <path d="M${x - 10} ${y + 3} C${x - 2} ${y + 5} ${x + 8} ${y + 3} ${x + 12} ${y}" stroke="#c9a06a" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+        ${s(`M${x + 9} ${y - 5} L${x + 15} ${y - 15} L${x + 20} ${y - 12} L${x + 15} ${y - 2}Z`, '#8a5a3c')}
+        ${linea(`M${x + 16} ${y - 19} L${x + 13} ${y - 27} M${x + 14} ${y - 24} L${x + 9} ${y - 27} M${x + 19} ${y - 19} L${x + 22} ${y - 27} M${x + 21} ${y - 24} L${x + 26} ${y - 26}`, '#e8d3a8', 2.4)}
+        ${s(`M${x + 13} ${y - 18} C${x + 14} ${y - 23} ${x + 22} ${y - 23} ${x + 24} ${y - 18} L${x + 29} ${y - 15} C${x + 30} ${y - 12} ${x + 26} ${y - 11} ${x + 22} ${y - 12} C${x + 18} ${y - 11} ${x + 13} ${y - 13} ${x + 13} ${y - 18}Z`, '#8a5a3c')}
+        <circle cx="${x + 29}" cy="${y - 14.6}" r="2.2" fill="${L}"/><circle cx="${x + 19}" cy="${y - 18.5}" r="1.4" fill="${L}"/>
+        <circle cx="${x + 15}" cy="${y - 5}" r="2.4" fill="#f2c66d" stroke="${L}" stroke-width="1.6"/></g>`;
+    };
+    // riendas doradas que unen todo
+    const riendas = linea('M95 31 Q112 42 132 40 Q154 36 182 34', '#f2c66d', 2) + linea('M100 44 L126 42', '#f2c66d', 2);
+    const bolsa = s('M30 30 C22 18 30 6 40 6 C50 4 58 14 54 30Z', '#6e4630') + s('M33 10 L40 3 L46 10', 'none', 3.4) + s('M36 4 h10 v6 h-10z', '#d9534a', 2.6) + `<rect x="40" y="4" width="2.4" height="6" fill="#f2c66d"/>`;
+    // el que maneja: abrigo rojo, cara, barba hacia adelante y el gorro que flamea para atrás
+    const conductor = s('M58 34 C56 20 62 14 72 14 C82 14 86 22 84 34Z', '#d9534a') +
+      `<path d="M59 26 C65 28 78 28 84 26" stroke="#f3f6ee" stroke-width="4" fill="none"/>` +
+      `<circle cx="74" cy="7" r="7.5" fill="#efb39d" stroke="${L}" stroke-width="3.4"/>` +
+      s('M72 9 C74 13 80 13 84 9 C87 14 86 22 78 24 C72 25 68 21 69 15 C70 12 71 10 72 9Z', '#f3f6ee', 3.2) +
+      `<circle cx="82" cy="7.5" r="2.8" fill="#e8907a" stroke="${L}" stroke-width="1.8"/><circle cx="76" cy="4" r="1.3" fill="${L}"/>` +
+      s('M66 3 C66 -5 76 -8 82 -2 C76 -4 68 -4 60 -2 C58 -1 56 2 55 5 C58 3 62 3 66 3Z', '#d9534a', 3.2) +
+      s('M64 4 C70 0 78 0 84 3', 'none', 6.5) + `<path d="M64 4 C70 0 78 0 84 3" stroke="#f3f6ee" stroke-width="3.4" fill="none" stroke-linecap="round"/>` +
+      `<circle cx="54" cy="6" r="3.6" fill="#f3f6ee" stroke="${L}" stroke-width="2.4"/>` +
+      linea('M80 26 L94 31', '#d9534a', 4.4) + `<circle cx="95" cy="31" r="3" fill="#3a2f2b" stroke="${L}" stroke-width="1.8"/>`;
+    const caja = s('M16 30 C14 22 20 18 26 20 L92 24 C98 24 100 30 96 36 L90 48 L24 48 C18 44 16 38 16 30Z', '#c4453f') +
+      `<path d="M26 40 L90 42" stroke="#f2c66d" stroke-width="3" stroke-linecap="round"/><path d="M80 25 L92 25 C97 26 98 31 95 35 L89 47 L76 47Z" fill="#a33a35"/>` +
+      `<path d="M20 26 C22 22 28 22 30 26" stroke="#f2c66d" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
+    const patin = linea('M14 56 L92 56 C100 56 104 50 102 45 C100 41 95 42 96 46 M30 48 L30 56 M76 48 L76 56', '#f2c66d', 2.8);
+    const chispas = conChispas ? `<g class="trineo-chispas"><circle cx="6" cy="56" r="2.4" fill="#fff1bf"/><circle cx="-4" cy="50" r="1.6" fill="#fff1bf"/><circle cx="-10" cy="60" r="1.4" fill="#f2c66d"/></g>` : '';
+    return `<svg viewBox="-14 -12 244 84" xmlns="http://www.w3.org/2000/svg">${chispas}${riendas}${bolsa}${conductor}${caja}${patin}${reno(140, 40, 0)}${reno(190, 36, -.18)}</svg>`;
+  }
+
   // Ceibo: tronco retorcido que se abre en ramas y copa ancha y despareja, verde oliva (para que no se confunda con
   // los pinos) y salpicada de racimos rojos. Mismo trazo que el resto: tonos planos y contorno.
   function ceibo(x, y, h, w, cerca, sw, rnd, flores, tipo) {
@@ -222,7 +275,9 @@
    * temp (temporada, solo en el bosque): { medio: cada cuántos árboles del medio va un ceibo, cerca: índice del árbol
    * grande que pasa a ser ceibo, suelo: flores rojas en el pasto, petalos: cuántas flores caen, arbol: 'ceibo' o 'jacaranda'
    * (y su flor), luces: luciérnagas quietas que titilan, guirnalda: lucecitas de colores entre los árboles grandes,
-   * estrellas: cada cuántos pinos del medio llevan estrella y bolitas }. Sin temp, el bosque de siempre.
+   * estrellas: cada cuántos pinos del medio llevan estrella y bolitas; Navidad (v2.64.8, lab/navidad.html): nieve: pinos
+   * nevados, copos: cuántos copos caen, estrellaGrande: estrella grande en el pino más alto de un costado, bolas: bolas en
+   * ese pino, regalos: en cuántos pinos con estrella hay regalitos al pie }. Sin temp, el bosque de siempre.
    */
   function generar(W0, H0, lugar, temp) {
     LUG = LUGARES[lugar] || LUGARES.bosque;
@@ -234,7 +289,7 @@
       : C.arbol === 'libros' ? libros(x, y, h, w * .55, c, sh, sw, rnd)
         : C.arbol === 'nube' ? nube(x, y - h * .3, w * 1.6, c, sh, sw / 2, rnd)
           : C.arbol === 'copa' ? copa(x, y, h * .9, w * 1.5, c, sh, sw, rnd)
-          : pino(x, y, h, w, c, sh, sw, C.arbol === 'pinoNieve', rnd);
+          : pino(x, y, h, w, c, sh, sw, C.arbol === 'pinoNieve' || (T.nieve && C.arbol === 'pino'), rnd);   // NAVIDAD: nieve en los pinos
     const esc = Math.max(.75, Math.min(1.25, Math.min(W0, H0 * .7) / 420));
 
     // ---- cielo
@@ -312,7 +367,7 @@
     let medio = '';
     const yMedio = H * .68;
     medio += P(cerros(W, yMedio, H * .05, 6, rnd) + ` L${W + 10} ${H} L-10 ${H}Z`, C.medioSh, 0);
-    const nMedio = Math.max(5, Math.round(W / 58));
+    const nMedio = Math.max(5, Math.round(W / 58)), pinosFiesta = [];
     for (let i = 0; i < nMedio; i++) {
       const x = (i + .2 + rnd() * .6) * W / nMedio, h = (70 + rnd() * 50) * esc, y = yMedio + rnd() * H * .04;
       const esCeibo = T.medio && i % T.medio === 1, conEstrella = !esCeibo && T.estrellas && C.arbol === 'pino' && i % T.estrellas === 0;
@@ -322,7 +377,37 @@
         for (let k = 0; k < 4; k++) { const f = .3 + k * .17, dx = (rnd() - .5) * h * .52 * (1 - f) * .8; adorno += `<circle cx="${n1(x + dx)}" cy="${n1(y - h * f)}" r="${n1(2.6 * esc)}" fill="${cols[k % 3]}" stroke="${L}" stroke-width="1.3"/>`; }
         adorno += `<path class="esc-ventana" d="${estrella(x, y - h - 3, 7 * esc)}" fill="#f2c66d" stroke="${L}" stroke-width="1.8"/>`;
       }
-      medio += `<g class="esc-arbol" data-x="${n1(x - M)}" style="--d:${n1(5 + rnd() * 3)}s;animation-delay:-${n1(rnd() * 6)}s">${esCeibo ? ceibo(x, y, h * .95, h * .95, false, 2.5, rnd, true, T.arbol) : arbol(x, y, h, h * .52, C.medio, C.medioSh, 2.5)}${adorno}</g>`;
+      // NAVIDAD: se arma la lista y se escribe después, para poder elegir el pino de la estrella grande (mismo azar)
+      const abre = `<g class="esc-arbol" data-x="${n1(x - M)}" style="--d:${n1(5 + rnd() * 3)}s;animation-delay:-${n1(rnd() * 6)}s">`;
+      pinosFiesta.push({ x, y, h, abre, cuerpo: esCeibo ? ceibo(x, y, h * .95, h * .95, false, 2.5, rnd, true, T.arbol) : arbol(x, y, h, h * .52, C.medio, C.medioSh, 2.5), adorno, conEstrella, esCeibo });
+    }
+    // NAVIDAD: estrella grande (y bolas, con T.bolas) en el pino más alto de los costados (al medio está Silabo)
+    if (T.estrellaGrande && C.arbol === 'pino') {
+      const lado = pinosFiesta.filter((a) => !a.esCeibo && ((a.x - M > W0 * .06 && a.x - M < W0 * .27) || (a.x - M > W0 * .73 && a.x - M < W0 * .94)));
+      const big = lado.sort((a, b) => b.h - a.h)[0];
+      if (big) {
+        const { x, y, h } = big, r = 12 * esc, ty = y - h - r * .45;
+        let s = '';
+        if (T.bolas) {
+          const cols = ['#d9534a', '#f2c66d', '#7fb2e0', '#f3f6ee', '#d9534a', '#f2c66d', '#7fb2e0'];
+          [[.18, -.55], [.24, .5], [.36, -.15], [.42, .55], [.52, -.45], [.6, .2], [.72, -.1]].forEach(([f, dx], k) => {
+            const bx = x + dx * h * .24 * (1 - f) * 1.4, by = y - h * f;
+            s += `<circle cx="${n1(bx)}" cy="${n1(by)}" r="${n1(3.3 * esc)}" fill="${cols[k]}" stroke="${L}" stroke-width="1.5"/><circle cx="${n1(bx - 1)}" cy="${n1(by - 1)}" r="${n1(1 * esc)}" fill="#fff" opacity=".7"/>`;
+          });
+        }
+        // sin halo: un disco atrás se lee como una moneda. Destellitos alrededor que titilan
+        s += `<g class="esc-titila"><path d="M${n1(x - r * 1.7)} ${n1(ty - r * .2)} h${n1(r * .5)} M${n1(x + r * 1.2)} ${n1(ty - r * .2)} h${n1(r * .5)} M${n1(x)} ${n1(ty - r * 1.75)} v${n1(r * .45)}" stroke="#fff1bf" stroke-width="2" stroke-linecap="round"/></g>` +
+          `<path d="${estrella(x, ty, r)}" fill="#f2c66d" stroke="${L}" stroke-width="2.4" stroke-linejoin="round"/><path d="${estrella(x - r * .12, ty - r * .14, r * .42)}" fill="#fff1bf"/>`;
+        big.adorno = (T.bolas ? '' : big.adorno.replace(/<path class="esc-ventana"[^>]*\/>/, '')) + s;   // la chica se va
+      }
+    }
+    for (const a of pinosFiesta) medio += `${a.abre}${a.cuerpo}${a.adorno}</g>`;
+    // NAVIDAD: regalitos al pie de los pinos con estrella (quietos, no se mecen con el árbol)
+    if (T.regalos) {
+      pinosFiesta.filter((a) => a.conEstrella).slice(0, T.regalos).forEach(({ x, y, h }, i) => {
+        const k = esc * (h > 95 ? 1.35 : 1.15), c = (j) => REGALOS[(i * 2 + j) % REGALOS.length];
+        medio += regalo(x - 11 * k, y + 1, 11 * k, 9 * k, c(0)[0], c(0)[1]) + regalo(x + 10 * k, y + 2, 9 * k, 12 * k, c(1)[0], c(1)[1]) + regalo(x + 1 * k, y + 3, 8 * k, 6 * k, c(2)[0], c(2)[1]);
+      });
     }
     medio += `<g class="esc-niebla-b"><ellipse cx="${n1(W * .6)}" cy="${n1(yMedio + 14)}" rx="${n1(W * .5)}" ry="${n1(H * .03)}" fill="${C.niebla}" opacity=".2"/></g>`;
     if (C.agua) {
@@ -405,6 +490,16 @@
       const yG = H * (W0 > H0 ? .1 : .16), p = H * (W0 > H0 ? .1 : .07);
       cerca = (W0 > H0 ? guirnalda(-10, yG, W / 2, yG - 8, p, 11, rnd) + guirnalda(W / 2, yG - 8, W + 10, yG, p, 11, rnd)
         : guirnalda(-10, yG, W + 10, yG - 6, p, 13, rnd)) + cerca;
+    }
+    // NAVIDAD: nieve que cae, despacito. Reusa la caída de los pétalos (.esc-petalo, que ya se apaga con menos
+    // movimiento). Un tercio más chicos y atrás (en el medio), el resto adelante. Al final: no cambia el azar de lo demás.
+    if (T.copos) {
+      const rc = azarCon(991 + Math.round(W0 / 50));
+      for (let i = 0; i < T.copos; i++) {
+        const atras = i % 3 === 0, x = rc() * W, dur = (atras ? 16 : 11) + rc() * 7, r = atras ? 1.3 + rc() * .8 : 2 + rc() * 1.6;
+        const copo = `<g class="esc-petalo" style="--px:${n1(x)}px;--deriva:${n1((rc() - .5) * 70)}px;--h:${H}px;animation-duration:${n1(dur)}s;animation-delay:-${n1(rc() * dur)}s"><circle r="${n1(r)}" fill="#f3f6ee" opacity="${atras ? .55 : .85}"${atras ? '' : ` stroke="${L}" stroke-opacity=".35" stroke-width="1"`}/></g>`;
+        if (atras) medio += copo; else cerca += copo;
+      }
     }
 
     return {
@@ -544,11 +639,51 @@
 
     /** Corta la tormenta en el acto (por ejemplo, al empezar una partida). */
     calmar() {
+      document.querySelectorAll('.esc-trineo, .esc-chispa').forEach((el) => el.remove());   // el trineo tampoco sigue en la partida
       if (!this._tormenta) return;
       (this._tTorm || []).forEach(clearTimeout);
       (this._piezasTorm || []).forEach((el) => el.remove());
       document.querySelectorAll('.rayo-tormenta, .relampago').forEach((el) => el.remove());
       this._tormenta = false;
+    },
+
+    /**
+     * NAVIDAD: el trineo cruza el cielo una vez, lejos (atrás de los montes) y despacio, con una estela de chispitas.
+     * o: { cont (por defecto el fondo de atrás), W, H, dir (1 = hacia la derecha), dur (ms, 8000), alto (fracción de H),
+     *      ancho (px), alPasar(x, y) (a mitad de camino: para que Silabo mire y salude), alTerminar }.
+     * Con menos movimiento no pasa. Devuelve false si no salió.
+     */
+    trineo(o) {
+      o = o || {};
+      const cont = o.cont || this.atras;
+      if (QUIETO || !cont || cont.querySelector('.esc-trineo')) return false;
+      const W = o.W || this.W, H = o.H || this.H, rnd = Math.random;
+      const dir = o.dir || (rnd() < .5 ? 1 : -1), dur = o.dur || 8000, ancho = o.ancho || Math.round(Math.min(W, 520) * .25);
+      const y0 = H * (o.alto || .2 + rnd() * .08), sube = H * .045, alto = ancho * 84 / 244;
+      const el = document.createElement('div'); el.className = 'esc-trineo'; el.style.width = ancho + 'px';
+      el.innerHTML = `<div class="trineo-cuerpo"${dir < 0 ? ' style="transform:scaleX(-1)"' : ''}>${trineo()}</div>`;
+      const cielo = cont.querySelector('.esc-cielo');
+      if (cielo) cielo.after(el); else cont.appendChild(el);
+      const x0 = dir > 0 ? -ancho - 30 : W + 30, x1 = dir > 0 ? W + 30 : -ancho - 30, t0 = performance.now();
+      let ultima = 0, n = 0;
+      const paso = (t) => {
+        if (!el.isConnected) return;
+        const k = Math.min(1, (t - t0) / dur);
+        const x = x0 + (x1 - x0) * k, y = y0 - sube * k + Math.sin(k * Math.PI * 4) * alto * .12;
+        el.style.transform = `translate(${n1(x)}px, ${n1(y)}px)`;
+        if (t - ultima > 90 && k < .98) {
+          ultima = t; n++;
+          // la chispa sale del patín de atrás y se queda en el lugar, cae un poquito y se apaga
+          const c = document.createElement('i'); c.className = 'esc-chispa' + (n % 4 === 0 ? ' estrellita' : '');
+          const cx = x + (dir > 0 ? ancho * .04 : ancho * .96) + (rnd() - .5) * 6, cy = y + alto * .78 + (rnd() - .5) * 6;
+          c.style.cssText = `--x:${n1(cx)}px;--y:${n1(cy)}px;--t:${n1(1 + rnd() * .7)}s`;
+          el.before(c); setTimeout(() => c.remove(), 1800);
+        }
+        if (k < 1) requestAnimationFrame(paso); else { el.remove(); if (o.alTerminar) o.alTerminar(); }
+      };
+      requestAnimationFrame(paso);
+      if (o.alPasar) setTimeout(() => { if (el.isConnected) o.alPasar(W / 2, y0); }, dur / 2);
+      return true;
     },
 
     fugaces() {
@@ -564,6 +699,6 @@
   };
 
   // las formas sueltas, para que el camino de la Torre dibuje con el mismo trazo
-  const formas = { pino, copa, cristal, libros, nube, estrella, azarCon, usarLugar: (id) => { LUG = LUGARES[id] || LUGARES.bosque; } };
+  const formas = { pino, copa, cristal, libros, nube, estrella, azarCon, trineo, regalo, usarLugar: (id) => { LUG = LUGARES[id] || LUGARES.bosque; } };
   window.WWEscena = Object.assign(Escena, { generar, LUGARES, formas });
 })();
