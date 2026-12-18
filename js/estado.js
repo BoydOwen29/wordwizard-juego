@@ -65,7 +65,8 @@
   const esObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
   const MAXIMO = /^(mejor|nivel$|checkpoint$|totalPuntos$|total$|pct$|nombreCambios$)/;
   // cosas que valen enteras (una partida a medias, las misiones del día, un día del diario): si las dos cambiaron, la de acá
-  const ENTERO = /^(enCurso|subida|misiones|ajustes|torreHoy|practicasHoy|ventas|etiqueta$|\d)/;
+  // (las claves de otro idioma, 'en:2026-12-17' o 'pt:52', valen enteras como las de español)
+  const ENTERO = /^(enCurso|subida|misiones|ajustes|torreHoy|practicasHoy|ventas|etiqueta$|\d|[a-z]{2}:\d)/;
   /**
    * Las cosas "del día" (misiones, prácticas y monedas de la Torre de hoy): si los dos lados son del mismo día se suman
    * lo hecho en cada uno; si no, queda el día más nuevo. Antes valía entera la de acá y un dispositivo que abría el
@@ -312,6 +313,20 @@
       if (this.archivoAbierto(n)) return true;
       if (this.llaves(p) <= 0) return false;
       p.llaves.abiertos = p.llaves.abiertos || {};
+      p.llaves.abiertos[n] = hoy;
+      return true;
+    },
+
+    /**
+     * La Biblioteca (v2.71): un video abre ESE desafío para siempre. Va al mismo libro que las llaves, con una ganada
+     * propia ('a' + desafío) por cada abierto, así el saldo de llaves no cambia y juntar dos dispositivos no duplica nada.
+     */
+    abrirConVideo(n, hoy) {
+      const p = this.perfil;
+      p.llaves = p.llaves || { ganadas: {}, abiertos: {} };
+      p.llaves.ganadas = p.llaves.ganadas || {}; p.llaves.abiertos = p.llaves.abiertos || {};
+      if (this.archivoAbierto(n)) return true;
+      p.llaves.ganadas['a' + n] = 1;
       p.llaves.abiertos[n] = hoy;
       return true;
     },

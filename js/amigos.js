@@ -16,7 +16,7 @@
  *   WWAmigos.solicitudes(clave, {fresca}) → Promise<[{de, nombre}]|null>   las que me mandaron
  *   WWAmigos.responder(clave, de, acepta) → Promise<{estado}>   ok | ya | lleno | rechazada | no_hay | red
  *   WWAmigos.quitar(clave, id)         → Promise<boolean>
- *   WWAmigos.ranking(clave, tipo, {fecha, lunes}) → Promise<[filas del ranking mundial de mis amigos y mías]|null>
+ *   WWAmigos.ranking(clave, tipo, {fecha, lunes, numero, desde}) → Promise<[filas del ranking mundial de mis amigos y mías]|null>
  *                                        tipo: hoy | semana | torre | arbol (altura en el árbol: ranking_arbol)
  *   WWAmigos.pendiente / guardarPendiente / olvidarPendiente   el código que llegó por link y todavía no se usó
  *   WWAmigos.avisados(clave) / marcarAvisados(clave, ids)      los amigos que ya se anunciaron con "se sumó a tus amigos"
@@ -177,7 +177,10 @@
     const ids = l.map((x) => x.amigo).concat(yo ? [yo] : []);
     if (!ids.length) return [];
     const en = `usuario=in.(${ids.join(',')})&idioma=eq.${idioma()}`;
-    const ruta = tipo === 'arbol' ? `ranking_arbol?${en}&select=usuario,nombre,nivel,estrellas&order=nivel.desc,estrellas.desc`
+    const ruta = tipo === 'biblioteca' ? `ranking_biblioteca?${en}&numero=eq.${opc.numero}&select=usuario,nombre,puntos,palabras`
+      // la Biblioteca: lo que jugaron mis amigos (y yo) desde una fecha, para las caritas de cada desafío
+      : tipo === 'dias' ? `ranking_diario?${en}&fecha=gte.${opc.desde}&select=usuario,nombre,puntos,fecha`
+      : tipo === 'arbol' ? `ranking_arbol?${en}&select=usuario,nombre,nivel,estrellas&order=nivel.desc,estrellas.desc`
       : tipo === 'torre' ? `ranking_torre_arcana?${en}&select=usuario,nombre,mejor_puntaje:puntaje,mejor_piso:piso,jefes`
       : tipo === 'semana' ? `ranking_semanal?${en}&semana=eq.${opc.lunes}&select=usuario,nombre,puntos,dias`
         : `ranking_diario?${en}&fecha=eq.${opc.fecha}&select=usuario,nombre,puntos,palabras,rango`;

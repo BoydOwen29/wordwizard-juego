@@ -25,7 +25,7 @@
 <link rel="apple-touch-icon" href="assets/img/icon-192x192.png">
 <link rel="preload" href="assets/fonts/fredoka-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/nunito-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/estilo.css?v=2.70.0">
+<link rel="stylesheet" href="css/estilo.css?v=2.71.0">
 </head>
 <body>
 
@@ -94,20 +94,31 @@
       <button class="btn-icono btn-musica btn-musica-menu" id="btn-musica-menu" title="Música"><i class="ic" data-ic="nota"></i></button>
     </header>
 
-    <div class="inicio-logo" id="inicio-logo"></div>
-    <div class="inicio-mago"><button class="inicio-pase oculto" id="btn-pase-inicio"><i class="sello-pase"></i><span>Pase de Mago</span></button><div class="pase-brillo" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div><div id="mago-menu" class="mago mago-inicio"></div></div>
-
-    <div class="inicio-abajo">
-      <!-- rama retos (lab/reta-amigo.html, inicio C): con el desafío hecho, una fila chica y la tarjeta "Retá a un amigo" en lugar del botón -->
+    <!-- v2.71, inicio en tres (lab/biblioteca.html, A): el desafío arriba, el Gran Ceibo al medio y la Biblioteca abajo -->
+    <div class="inicio-arriba">
+      <!-- con el desafío hecho, una fila chica en lugar del botón -->
       <button class="inicio-hecho oculto" id="inicio-hecho"><i class="ic" data-ic="calendario"></i><span id="inicio-hecho-txt">Desafío hecho</span><b id="inicio-hecho-pts"></b></button>
-      <button class="tarjeta-reto oculto" id="btn-retar-inicio"><i class="ic" data-ic="amigos"></i><span><b>Retá a un amigo</b><small>Ya jugaste el de hoy. ¿Alguien te gana?</small></span></button>
       <button class="btn-desafio" id="btn-diario">
         <svg class="acebo" aria-hidden="true" viewBox="-24 -20 48 40" xmlns="http://www.w3.org/2000/svg"><path d="M-2 2 C-6 -6 -14 -10 -22 -8 C-20 -5 -22 -2 -19 0 C-21 3 -18 5 -16 6 C-12 9 -6 7 -2 2Z" fill="#2f6b4a" stroke="#16262c" stroke-width="2.6" stroke-linejoin="round"/><path d="M-4 1 C-9 -3 -14 -5 -18 -5" stroke="#4f8a5f" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M2 2 C6 -6 14 -10 22 -8 C20 -5 22 -2 19 0 C21 3 18 5 16 6 C12 9 6 7 2 2Z" fill="#24543a" stroke="#16262c" stroke-width="2.6" stroke-linejoin="round"/><path d="M4 1 C9 -3 14 -5 18 -5" stroke="#3f7a52" stroke-width="1.8" fill="none" stroke-linecap="round"/><circle cx="-3" cy="6" r="4.4" fill="#d9534a" stroke="#16262c" stroke-width="2.2"/><circle cx="4" cy="7" r="4.4" fill="#d9534a" stroke="#16262c" stroke-width="2.2"/><circle cx="0.5" cy="0" r="4.4" fill="#e0584f" stroke="#16262c" stroke-width="2.2"/><circle cx="-1" cy="-1.4" r="1.3" fill="#fff" opacity=".8"/><circle cx="-4.6" cy="4.6" r="1.2" fill="#fff" opacity=".7"/></svg>
         <i class="ic" data-ic="calendario"></i>
         <span class="btn-desafio-texto"><b id="btn-diario-titulo">Jugar el desafío</b><small id="btn-diario-sub">Desafío #1 · 3 minutos</small></span>
         <span class="btn-menu-estado" id="btn-diario-estado"></span>
       </button>
-      <button class="inicio-misiones" id="btn-misiones"><span>Misiones de hoy</span><span class="misiones-puntos" id="misiones-puntos"></span></button>
+    </div>
+
+    <!-- el árbol alrededor de tu nivel: tocarlo abre el mapa; el cartel juega el nivel que sigue; Silabo, el de siempre -->
+    <div class="inicio-mago inicio-arbol" id="inicio-arbol">
+      <div class="ia-dibujo" id="ia-dibujo" aria-hidden="true"></div>
+      <span class="ia-region" id="ia-region" data-no-t></span>
+      <span class="ia-vidas" id="ia-vidas"></span>
+      <button class="inicio-pase oculto" id="btn-pase-inicio"><i class="sello-pase"></i><span>Pase de Mago</span></button><div class="pase-brillo" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+      <div id="mago-menu" class="mago mago-inicio"></div>
+      <button class="ia-cartel" id="ia-cartel"><span><b id="ia-nivel" data-no-t>Nivel 1</b><small id="ia-sub" data-no-t></small></span><em>Seguir ▸</em></button>
+    </div>
+
+    <div class="inicio-abajo">
+      <button class="biblio-btn" id="btn-biblio-inicio"><i class="ic" data-ic="libro"></i><span><b>Biblioteca</b><small id="biblio-inicio-sub">Los desafíos de antes y la partida libre</small></span><em class="oculto" id="biblio-inicio-em"></em></button>
+      <button class="inicio-misiones" id="btn-misiones"><span>Misiones</span><span class="misiones-puntos" id="misiones-puntos"></span></button>
     </div>
   </section>
 
@@ -126,36 +137,34 @@
         </div>
       </div>
     </div>
+    <!-- v2.71, Mi mago A (lab/biblioteca.html): de 8 bloques a 4. La tienda a la vista, el Pase, cuatro medallones -->
+    <div class="tienda-gran" id="mago-tienda" role="button" tabindex="0">
+      <div class="tg-cab"><i class="ic" data-ic="moneda"></i><b>TIENDA</b><em class="chip"><span>Tenés</span> <i class="ic" data-ic="moneda"></i> <b id="tg-monedas">0</b></em></div>
+      <div class="tg-vid" id="tg-vidriera"></div>
+      <span class="tg-entrar">Entrar a la tienda</span><span class="punto-nuevo oculto" id="tienda-punto"></span>
+    </div>
     <button class="mago-pase oculto" id="mago-pase"></button>
-
-    <!-- lo que lleva a otro lado, arriba (pedido de Owen, 14/10); después las pestañas para ir mirando -->
     <div class="mago-medallones">
-      <button class="medallon oculto" id="btn-logros"><i class="ic" data-ic="trofeo"></i><span>Logros</span></button>
-      <button class="medallon oculto" id="btn-stats"><i class="ic" data-ic="grafico"></i><span>Números</span></button>
-      <button class="medallon" id="btn-tienda"><i class="ic" data-ic="moneda"></i><span>Tienda</span><span class="punto-nuevo oculto" id="tienda-punto"></span></button>
       <button class="medallon" id="btn-amigos"><i class="ic" data-ic="amigos"></i><span>Amigos</span><span class="punto-nuevo oculto" id="amigos-punto"></span></button>
+      <button class="medallon" id="btn-logros"><i class="ic" data-ic="trofeo"></i><span>Logros</span></button>
       <button class="medallon" id="btn-ayuda"><i class="ic" data-ic="pregunta"></i><span>Ayuda</span></button>
       <button class="medallon" id="btn-ajustes"><i class="ic" data-ic="engranaje"></i><span>Ajustes</span></button>
       <button class="medallon oculto" id="btn-idioma" data-no-t><span class="medallon-bandera" id="btn-idioma-bandera"></span><span>Idioma</span></button>
       <button class="medallon btn-instalar oculto" id="btn-instalar"><i class="ic" data-ic="instalar"></i><span>Instalar</span></button>
     </div>
+    <p class="mago-nota">Tus trajes y pociones están en la tienda, en <b>Lo tuyo</b>. Los números, en Logros.</p>
 
-    <section class="misiones" id="misiones">
+    <!-- las misiones se ven desde el chip del inicio (App.verMisiones copia esta lista) -->
+    <section class="misiones oculto" id="misiones">
       <div class="misiones-cab"><span class="pixel">MISIONES DE HOY</span><span id="misiones-estado" class="pixel chico"></span></div>
       <div id="misiones-lista"></div>
       <div id="misiones-temporada" class="misiones-temporada oculto"></div>
     </section>
-
-    <!-- Mi mago (lab/baul.html, opción A con "Mis cosas", elegida por Owen el 14/10): lo tuyo acá; la tienda, aparte -->
-    <div class="mago-pestanas" id="mago-pestanas"><button data-mp="cosas" class="on">Mis cosas</button><button data-mp="logros">Logros</button><button data-mp="numeros">Números</button></div>
-    <div class="mago-panel" id="mago-panel"></div>
-
-    <button class="btn-opinar" id="btn-comentario"><i class="ic" data-ic="globo"></i><span><b>¿Qué te parece?</b> Ayudanos a mejorar</span></button>
   </section>
 
-  <!-- ===================== PRÁCTICA: CONFIG ===================== -->
+  <!-- ===================== PARTIDA LIBRE (antes Práctica; v2.71 vive en la Biblioteca) ===================== -->
   <section id="p-practica" class="pantalla con-tabs">
-    <header class="cabecera"><h2 class="pixel">PRÁCTICA</h2></header>
+    <header class="cabecera"><button class="btn-icono btn-volver" data-volver="p-biblioteca"><i class="ic" data-ic="volver"></i></button><h2 class="pixel">PARTIDA LIBRE</h2></header>
     <p class="texto">Elegí el largo y superá tu récord: 3 minutos contra el reloj, o sin fin, a tu ritmo.</p>
     <p class="practica-quedan" id="practica-quedan"></p>
     <div class="opciones-largo">
@@ -170,18 +179,26 @@
     </div>
     <!-- v2.63: elegís largo y reloj, y recién este botón arranca (lab/practica-arranque.html, opción C) -->
     <button class="btn btn-primario btn-a-jugar" id="practica-jugar"><b>¡A JUGAR!</b><small id="practica-resumen">7 letras · 3 minutos</small></button>
-    <!-- rama retos: jugás esta práctica como tu marca (3 minutos, sin poderes) y se la mandás a quien elijas -->
-    <button class="btn btn-secundario btn-practica-retar oculto" id="practica-retar"><i class="ic" data-ic="amigos"></i> Jugar para retar</button>
     <!-- poderes en la práctica (lab/practica-archivo.html, opción 2): qué cuesta cada uno, lo pinta App.pintarPoderesPractica -->
     <div class="practica-poderes" id="practica-poderes"></div>
-    <h3 class="archivo-titulo">Archivo de desafíos</h3>
-    <p class="texto archivo-texto">Los desafíos de días anteriores, con reloj y sin poderes. No cuentan para el ranking ni para la racha.</p>
-    <!-- llaves del archivo (lab/practica-archivo.html, B): el saldo y cómo conseguir más; con el Pase no se ve -->
-    <div class="archivo-llaves oculto" id="archivo-llaves"></div>
-    <div class="archivo-filtros" id="archivo-filtros"><button data-f="todos" class="on">Todos</button><button data-f="pendientes">Sin jugar</button><button data-f="jugados">Jugados</button></div>
-    <button class="btn btn-secundario archivo-sig oculto" id="archivo-sig"></button>
-    <div class="archivo" id="archivo"></div>
-    <button class="btn-link-cuenta archivo-pase oculto" id="archivo-pase">Con el Pase de Mago, todo el archivo abierto</button>
+  </section>
+
+  <!-- ===================== BIBLIOTECA (v2.71, lab/biblioteca.html, A): los desafíos de antes y la partida libre ===================== -->
+  <section id="p-biblioteca" class="pantalla con-tabs">
+    <header class="cabecera biblio-cab"><h2 class="pixel">BIBLIOTECA</h2><small>Todos los desafíos, con su ranking de siempre</small></header>
+    <button class="biblio-libre" id="biblio-libre"><i class="ic" data-ic="vela"></i><span><b>Partida libre</b><small id="biblio-libre-sub">Elegís el largo: 7, 8 o 9 letras.</small></span><span class="biblio-acc" id="biblio-libre-acc"></span></button>
+    <button class="biblio-oferta oculto" id="biblio-oferta"><i class="sello-pase"></i><span><b>Abrí la Biblioteca entera</b><small id="biblio-oferta-sub"></small></span><span class="pill oro">Ver</span></button>
+    <p class="biblio-nota oculto" id="biblio-nota"></p>
+    <div class="biblio-filtros" id="biblio-filtros"><button data-f="todos" class="on">Todos</button><button data-f="pendientes">Sin jugar</button><button data-f="jugados">Jugados</button><button data-f="amigos">De amigos</button></div>
+    <div class="biblio-lista" id="biblio-lista" data-no-t></div>
+  </section>
+
+  <!-- ===================== UN DESAFÍO DE LA BIBLIOTECA: tu marca, "En su día | Después" y qué hacer ===================== -->
+  <section id="p-desafio" class="pantalla con-tabs">
+    <header class="cabecera bd-cab"><button class="btn-icono btn-volver" data-volver="p-biblioteca"><i class="ic" data-ic="volver"></i></button><h2 class="pixel" data-no-t><span id="bd-titulo">DESAFÍO</span><small id="bd-sub"></small></h2></header>
+    <div class="bd-placa" id="bd-placa" data-no-t></div>
+    <div class="bd-tabla" id="bd-tabla" data-no-t></div>
+    <div class="bd-acciones" id="bd-acciones" data-no-t></div>
   </section>
 
   <!-- ===================== CAMINO DE LA TORRE ===================== -->
@@ -321,13 +338,14 @@
 
   <!-- ===================== ESTADÍSTICAS ===================== -->
   <section id="p-stats" class="pantalla">
-    <header class="cabecera"><button class="btn-icono btn-volver" data-volver="p-mago"><i class="ic" data-ic="volver"></i></button><h2 class="pixel">ESTADÍSTICAS</h2></header>
+    <header class="cabecera"><button class="btn-icono btn-volver" data-volver="p-logros"><i class="ic" data-ic="volver"></i></button><h2 class="pixel">ESTADÍSTICAS</h2></header>
     <div id="stats-contenido" class="stats"></div>
   </section>
 
   <!-- ===================== LOGROS ===================== -->
   <section id="p-logros" class="pantalla">
     <header class="cabecera"><button class="btn-icono btn-volver" data-volver="p-mago"><i class="ic" data-ic="volver"></i></button><h2 class="pixel">LOGROS</h2></header>
+    <button class="btn btn-secundario logros-numeros" id="btn-stats"><i class="ic" data-ic="grafico"></i> Tus números</button>
     <p class="texto" id="logros-resumen"></p>
     <div id="logros-grilla" class="logros-grilla"></div>
   </section>
@@ -335,6 +353,11 @@
   <!-- ===================== AYUDA ===================== -->
   <section id="p-ayuda" class="pantalla">
     <header class="cabecera"><button class="btn-icono btn-volver" data-volver="p-mago"><i class="ic" data-ic="volver"></i></button><h2 class="pixel">CÓMO JUGAR</h2></header>
+    <!-- v2.71: Mi mago → Ayuda trae acá el tutorial y "¿Qué te parece?" (antes sueltos en Mi mago) -->
+    <div class="ayuda-arriba">
+      <button class="btn btn-secundario" id="ayuda-tutorial"><i class="ic" data-ic="pregunta"></i> Ver el tutorial</button>
+      <button class="btn-opinar" id="btn-comentario"><i class="ic" data-ic="globo"></i><span><b>¿Qué te parece?</b> Ayudanos a mejorar</span></button>
+    </div>
     <div class="ayuda" data-idioma="es">
       <h3>La idea</h3>
       <p>Silabo, el maguito, te da las letras de una palabra. Tenés que armar todas las palabras que puedas con ellas, en cualquier orden, cada letra tantas veces como aparece. Mínimo 3 letras. Valen plurales y conjugaciones. La palabra base entera da un bonus grande.</p>
@@ -350,14 +373,14 @@
       <h3>Modos</h3>
       <p><b>📅 Desafío diario:</b> la misma palabra para todos, 3 minutos, una vez por día. Si cerrás el juego, el reloj sigue corriendo. Sumás racha y subís de rango: Aprendiz, Iniciado, Conjurador, Hechicero, Mago, Archimago, Leyenda y Omnisciente. Compartí tu resultado.</p>
       <p><b>🌳 Gran Ceibo:</b> un árbol sin techo. Cada nivel es una palabra y un puntaje para alcanzar en 75 segundos; si llegás, subís uno y te llevás hasta 3 estrellas. Cada <b>rama</b> tiene 5 niveles y al final alguien te espera con un regalo. Cada 30 niveles cambia la estación y te espera un <b>jefe</b>: tus palabras le sacan vida y tenés 110 segundos para vencerlo. Tenés 3 vidas que vuelven solas (una cada 30 minutos) y nunca bajás de nivel. Cada nivel ganado da monedas (hasta 150 por día). Con el Pase de Mago, vidas sin límite.</p>
-      <p><b>🧘 Práctica:</b> elegís el largo (7, 8 o 9 letras) y jugás 3 minutos contra el reloj o sin fin, a tu ritmo. Tres por día; con el Pase de Mago, sin límite. Ahí está también el <b>archivo</b>: cada desafío del día que terminás te da una llave para abrir uno de días anteriores.</p>
+      <p><b>📚 Biblioteca:</b> todos los desafíos de días anteriores, cada uno con su ranking: el de su día y el de los que lo jugaron después. Se abren con el Pase de Mago, y el que jugaste en su día queda abierto. Solo cuenta la primera vez que lo jugás. Adentro está la <b>partida libre</b>: elegís el largo (7, 8 o 9 letras) y jugás 3 minutos contra el reloj o sin fin. Una por día gratis; con el Pase de Mago, sin límite.</p>
       <p><b>👪 Familias:</b> el plural o la conjugación de una palabra que ya encontraste vale la mitad (gato → gatos, canto → cantaba).</p>
       <h3>Vela de racha</h3>
       <p>Tocá tu racha en el menú para comprar una vela (60 monedas, hasta 2). Si un día no podés jugar el desafío, una vela se apaga por vos y la racha sigue.</p>
       <h3>Misiones</h3>
       <p>Cada día hay tres misiones (las mismas para todos). Cada una da 15 monedas y 30 XP; las tres juntas, un bonus.</p>
       <h3>Poderes</h3>
-      <p>💡 <b>Pista:</b> muestra el principio de una palabra que te falta. ⏳ <b>Reloj de arena:</b> +20 segundos. 👁️ <b>Ojo arcano:</b> revela una palabra entera (vale la mitad). 🛡️ <b>Escudo:</b> los errores no cortan el combo. En el Gran Ceibo se compran con monedas, con un límite por nivel (2 pistas, 1 reloj, 1 ojo, 1 escudo). En la Práctica, la primera pista es gratis y los demás cuestan la mitad. En el diario no se usan.</p>
+      <p>💡 <b>Pista:</b> muestra el principio de una palabra que te falta. ⏳ <b>Reloj de arena:</b> +20 segundos. 👁️ <b>Ojo arcano:</b> revela una palabra entera (vale la mitad). 🛡️ <b>Escudo:</b> los errores no cortan el combo. En el Gran Ceibo se compran con monedas, con un límite por nivel (2 pistas, 1 reloj, 1 ojo, 1 escudo). En la partida libre, la primera pista es gratis y los demás cuestan la mitad. En el diario y en la Biblioteca no se usan.</p>
       <h3>Grilla de pistas</h3>
       <p>Debajo de las encontradas se ve cuántas palabras hay de cada largo y cuántas llevás. Se puede apagar en Ajustes.</p>
       <h3>Teclado</h3>
@@ -378,13 +401,13 @@
       <h3>Modes</h3>
       <p><b>📅 Daily challenge:</b> the same word for everyone, 3 minutes, once a day. If you close the game, the clock keeps running. Build your streak and climb the ranks: Apprentice, Initiate, Conjurer, Sorcerer, Wizard, Archmage, Legend and Omniscient. Share your result.</p>
       <p><b>🌳 Great Ceibo:</b> a tree with no top. Each level is a word and a score to reach in 75 seconds; reach it and you go up one, with up to 3 stars. Each <b>branch</b> has 5 levels and someone waits at the end with a gift. Every 30 levels the season changes and a <b>boss</b> is waiting: your words drain its life and you have 110 seconds to beat it. You have 3 lives that come back on their own (one every 30 minutes) and you never go down a level. Each level you clear gives coins (up to 150 a day). With the Wizard Pass, unlimited lives.</p>
-      <p><b>🧘 Practice:</b> pick the length (7, 8 or 9 letters) and play 3 minutes against the clock or endless, at your own pace. Three a day; with the Wizard Pass, unlimited. The <b>archive</b> is there too: each daily challenge you finish gives you a key to open one from a past day.</p>
+      <p><b>📚 Library:</b> every challenge from past days, each with its ranking: the one from its day and the one from those who played it later. They open with the Wizard Pass, and the ones you played on their day stay open. Only your first time counts. Inside is the <b>free game</b>: pick the length (7, 8 or 9 letters) and play 3 minutes against the clock or endless. One a day for free; with the Wizard Pass, unlimited.</p>
       <h3>Streak candle</h3>
       <p>Tap your streak on the home screen to buy a candle (60 coins, up to 2). If you can't play the challenge one day, a candle burns for you and your streak goes on.</p>
       <h3>Quests</h3>
       <p>Every day there are three quests (the same for everyone). Each gives 15 coins and 30 XP; all three together, a bonus.</p>
       <h3>Powers</h3>
-      <p>💡 <b>Hint:</b> shows the start of a word you're missing. ⏳ <b>Hourglass:</b> +20 seconds. 👁️ <b>Arcane eye:</b> reveals a whole word (worth half). 🛡️ <b>Shield:</b> mistakes don't break your combo. On the Great Ceibo you buy them with coins, with a limit per level (2 hints, 1 hourglass, 1 eye, 1 shield). In Practice, the first hint is free and the rest cost half. They're not used in the daily challenge.</p>
+      <p>💡 <b>Hint:</b> shows the start of a word you're missing. ⏳ <b>Hourglass:</b> +20 seconds. 👁️ <b>Arcane eye:</b> reveals a whole word (worth half). 🛡️ <b>Shield:</b> mistakes don't break your combo. On the Great Ceibo you buy them with coins, with a limit per level (2 hints, 1 hourglass, 1 eye, 1 shield). In the free game, the first hint is free and the rest cost half. They're not used in the daily challenge or in the Library.</p>
       <h3>Hint grid</h3>
       <p>Below your found words you can see how many words there are of each length and how many you have. You can turn it off in Settings.</p>
       <h3>Keyboard</h3>
@@ -406,13 +429,13 @@
       <h3>Modos</h3>
       <p><b>📅 Desafio diário:</b> a mesma palavra para todos, 3 minutos, uma vez por dia. Se você fechar o jogo, o relógio continua correndo. Aumente sua sequência e suba de nível: Aprendiz, Iniciado, Conjurador, Feiticeiro, Mago, Arquimago, Lenda e Onisciente. Compartilhe seu resultado.</p>
       <p><b>🌳 Grande Ceibo:</b> uma árvore sem teto. Cada nível é uma palavra e uma pontuação para alcançar em 75 segundos; se você chegar, sobe um e leva até 3 estrelas. Cada <b>galho</b> tem 5 níveis e no final alguém te espera com um presente. A cada 30 níveis muda a estação e um <b>chefão</b> te espera: suas palavras tiram a vida dele e você tem 110 segundos para vencê-lo. Você tem 3 vidas que voltam sozinhas (uma a cada 30 minutos) e nunca desce de nível. Cada nível vencido dá moedas (até 150 por dia). Com o Passe de Mago, vidas sem limite.</p>
-      <p><b>🧘 Treino:</b> escolha o tamanho (7, 8 ou 9 letras) e jogue 3 minutos contra o relógio ou sem fim, no seu ritmo. Três por dia; com o Passe de Mago, sem limite. Ali também fica o <b>arquivo</b>: cada desafio do dia que você termina te dá uma chave para abrir um de dias anteriores.</p>
+      <p><b>📚 Biblioteca:</b> todos os desafios de dias anteriores, cada um com seu ranking: o do seu dia e o de quem jogou depois. Abrem com o Passe de Mago, e o que você jogou no dia fica aberto. Só conta a primeira vez que você joga. Lá dentro fica a <b>partida livre</b>: escolha o tamanho (7, 8 ou 9 letras) e jogue 3 minutos contra o relógio ou sem fim. Uma por dia grátis; com o Passe de Mago, sem limite.</p>
       <h3>Vela da sequência</h3>
       <p>Toque na sua sequência no início para comprar uma vela (60 moedas, até 2). Se um dia você não puder jogar o desafio, uma vela se apaga por você e a sequência continua.</p>
       <h3>Missões</h3>
       <p>Todo dia há três missões (as mesmas para todos). Cada uma dá 15 moedas e 30 XP; as três juntas, um bônus.</p>
       <h3>Poderes</h3>
-      <p>💡 <b>Dica:</b> mostra o começo de uma palavra que falta. ⏳ <b>Ampulheta:</b> +20 segundos. 👁️ <b>Olho arcano:</b> revela uma palavra inteira (vale a metade). 🛡️ <b>Escudo:</b> os erros não quebram o combo. No Grande Ceibo você compra com moedas, com um limite por nível (2 dicas, 1 ampulheta, 1 olho, 1 escudo). No Treino, a primeira dica é grátis e as outras custam a metade. No desafio diário não são usados.</p>
+      <p>💡 <b>Dica:</b> mostra o começo de uma palavra que falta. ⏳ <b>Ampulheta:</b> +20 segundos. 👁️ <b>Olho arcano:</b> revela uma palavra inteira (vale a metade). 🛡️ <b>Escudo:</b> os erros não quebram o combo. No Grande Ceibo você compra com moedas, com um limite por nível (2 dicas, 1 ampulheta, 1 olho, 1 escudo). Na partida livre, a primeira dica é grátis e as outras custam a metade. No desafio diário e na Biblioteca não são usados.</p>
       <h3>Grade de dicas</h3>
       <p>Embaixo das encontradas aparece quantas palavras há de cada tamanho e quantas você já tem. Dá para desligar nos Ajustes.</p>
       <h3>Teclado</h3>
@@ -438,7 +461,6 @@
         <button class="btn btn-secundario" id="aj-nombre">Cambiar nombre</button>
       </div>
       <div class="fila">
-        <button class="btn btn-secundario" id="aj-tutorial">Ver tutorial</button>
         <button class="btn btn-secundario" id="aj-exportar">Exportar progreso</button>
       </div>
       <div class="fila">
@@ -454,7 +476,7 @@
   <!-- ===================== PESTAÑAS ===================== -->
   <nav class="tabbar oculto" id="tabbar">
     <button data-tab="p-menu" id="tab-inicio"><i class="ic" data-ic="casa"></i><span>Inicio</span></button>
-    <button data-tab="p-practica" id="btn-practica"><i class="ic" data-ic="vela"></i><span>Práctica</span></button>
+    <button data-tab="p-biblioteca" id="btn-biblioteca"><i class="ic" data-ic="libro"></i><span>Biblioteca</span></button>
     <!-- el Gran Ceibo va al medio y más grande (Owen, 17/12): es el modo principal -->
     <button data-tab="p-arbol" id="btn-arcade" class="tab-central"><i class="ic" data-ic="arbol"></i><span>Gran Ceibo</span></button>
     <button data-tab="p-rankings" id="btn-rankings"><i class="ic" data-ic="medalla"></i><span>Rankings</span></button>
@@ -465,10 +487,10 @@
 <div id="toasts" aria-live="polite"></div>
 <div id="modal" class="modal oculto"><div class="modal-caja" id="modal-caja" role="dialog" aria-modal="true"></div></div>
 
-<script src="js/reportes.js?v=2.70.0"></script>
-<script src="js/i18n.js?v=2.70.0"></script>
-<script src="js/i18n-en.js?v=2.70.0"></script>
-<script src="js/i18n-pt.js?v=2.70.0"></script>
+<script src="js/reportes.js?v=2.71.0"></script>
+<script src="js/i18n.js?v=2.71.0"></script>
+<script src="js/i18n-en.js?v=2.71.0"></script>
+<script src="js/i18n-pt.js?v=2.71.0"></script>
 <script>
   // si un archivo no llegó (la página nueva bajó pero sus scripts no, por la señal), se reintenta una vez sola;
   // si tampoco, se avisa en vez de quedar la pantalla en blanco
@@ -484,33 +506,34 @@
   };
   if (!window.WWI18n) WWFalla();
   // diccionario, desafíos y totales del idioma elegido
-  else for (const n of ['diccionario', 'desafios', 'totales', 'torre', 'capitulos', 'arbol', 'arbol-ref']) document.write('<script src="' + WWI18n.datos + n + '.js?v=2.70.0"><\/script>');
+  else for (const n of ['diccionario', 'desafios', 'totales', 'torre', 'capitulos', 'arbol', 'arbol-ref']) document.write('<script src="' + WWI18n.datos + n + '.js?v=2.71.0"><\/script>');
 </script>
-<script src="js/motor.js?v=2.70.0"></script>
-<script src="js/silabo.js?v=2.70.0"></script>
-<script src="js/iconos.js?v=2.70.0"></script>
-  <script src="js/logros-iconos.js?v=2.70.0"></script>
-<script src="js/mago.js?v=2.70.0"></script>
-<script src="js/mapa.js?v=2.70.0"></script>
-<script src="js/escena.js?v=2.70.0"></script>
-<script src="js/vida.js?v=2.70.0"></script>
-<script src="js/audio.js?v=2.70.0"></script>
-<script src="js/logros.js?v=2.70.0"></script>
-<script src="js/estado.js?v=2.70.0"></script>
-<script src="js/ranking.js?v=2.70.0"></script>
-<script src="js/amigos.js?v=2.70.0"></script>
-<script src="js/retos.js?v=2.70.0"></script>
-<script src="js/compras.js?v=2.70.0"></script>
-<script src="js/cuenta.js?v=2.70.0"></script>
-<script src="js/recordatorio.js?v=2.70.0"></script>
-<script src="js/metricas.js?v=2.70.0"></script>
-<script src="js/tarjeta.js?v=2.70.0"></script>
-<script src="js/elenco.js?v=2.70.0"></script>
-<script src="js/campanas.js?v=2.70.0"></script>
-<script src="js/arbol.js?v=2.70.0"></script>
-<script src="js/arbol-social.js?v=2.70.0"></script>
-<script src="js/anuncios.js?v=2.70.0"></script>
-<script src="js/mapa-arbol.js?v=2.70.0"></script>
-<script src="js/app.js?v=2.70.0"></script>
+<script src="js/motor.js?v=2.71.0"></script>
+<script src="js/silabo.js?v=2.71.0"></script>
+<script src="js/iconos.js?v=2.71.0"></script>
+  <script src="js/logros-iconos.js?v=2.71.0"></script>
+<script src="js/mago.js?v=2.71.0"></script>
+<script src="js/mapa.js?v=2.71.0"></script>
+<script src="js/escena.js?v=2.71.0"></script>
+<script src="js/vida.js?v=2.71.0"></script>
+<script src="js/audio.js?v=2.71.0"></script>
+<script src="js/logros.js?v=2.71.0"></script>
+<script src="js/estado.js?v=2.71.0"></script>
+<script src="js/ranking.js?v=2.71.0"></script>
+<script src="js/amigos.js?v=2.71.0"></script>
+<script src="js/retos.js?v=2.71.0"></script>
+<script src="js/compras.js?v=2.71.0"></script>
+<script src="js/cuenta.js?v=2.71.0"></script>
+<script src="js/recordatorio.js?v=2.71.0"></script>
+<script src="js/metricas.js?v=2.71.0"></script>
+<script src="js/tarjeta.js?v=2.71.0"></script>
+<script src="js/elenco.js?v=2.71.0"></script>
+<script src="js/campanas.js?v=2.71.0"></script>
+<script src="js/arbol.js?v=2.71.0"></script>
+<script src="js/arbol-social.js?v=2.71.0"></script>
+<script src="js/anuncios.js?v=2.71.0"></script>
+<script src="js/mapa-arbol.js?v=2.71.0"></script>
+<script src="js/inicio-arbol.js?v=2.71.0"></script>
+<script src="js/app.js?v=2.71.0"></script>
 </body>
 </html>

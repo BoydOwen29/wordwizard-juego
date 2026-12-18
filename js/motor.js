@@ -272,7 +272,7 @@
     // v2.70: el Gran Ceibo reemplaza a la Torre. Mismo id y evento; el progreso es cuántos niveles pasaste hoy (máximo).
     { id: 'piso', texto: (m) => `Pasá ${m} niveles del Gran Ceibo`, metas: [3, 5], evento: 'piso', icono: '🌳', maximo: true },
     { id: 'combo', texto: (m) => `Hacé un combo de ${m}`, metas: [4, 6], evento: 'combo', icono: '🔥', maximo: true },
-    { id: 'practica', texto: () => 'Jugá una práctica', metas: [1], evento: 'practica', icono: '🧘' },
+    { id: 'practica', texto: () => 'Jugá en la Biblioteca', metas: [1], evento: 'practica', icono: '🧘' },
     { id: 'puntos', texto: (m) => `Sumá ${m} puntos hoy`, metas: [100, 200, 350], evento: 'puntos', icono: '⭐' },
     { id: 'seis', texto: (m) => `Encontrá ${m} palabra${m > 1 ? 's' : ''} de 6+ letras`, metas: [1, 2, 3], evento: 'seis', icono: '🧙' },
   ];

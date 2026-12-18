@@ -59,14 +59,14 @@
   const K = (fecha) => (IDIOMA_DATOS === 'es' ? fecha : `${IDIOMA_DATOS}:${fecha}`);
   /** El desafío empezado, si es de este idioma (uno empezado en otro idioma espera a que se vuelva a ese). */
   // fondo propio de algunas pantallas (el resto, el bosque)
-  const FONDOS = { 'p-practica': 'biblioteca', 'p-rankings': 'cumbre' };
+  const FONDOS = { 'p-practica': 'biblioteca', 'p-biblioteca': 'biblioteca', 'p-desafio': 'biblioteca', 'p-rankings': 'cumbre' };
   const FONDOS_BOSQUE = ['p-menu', 'p-mago', 'p-titulo', 'p-stats', 'p-logros', 'p-ayuda', 'p-ajustes', 'p-campanas'];
   const enCursoAca = (p) => (p.enCurso && (p.enCurso.idioma || 'es') === IDIOMA_DATOS ? p.enCurso : null);
   const WW = window.WW, Estado = window.WWEstado, Audio = window.WWAudio, Logros = window.WWLogros, Magos = window.WWMago, Ranking = window.WWRanking;
   const $ = (id) => document.getElementById(id);
 
   const CONFIG = {
-    version: '2.70.0',
+    version: '2.71.0',
     diario: { tiempo: 180 },
     arcade: { tiempo: 75, tiempoJefe: 110, vidas: 3 },
     monedasEstrella: 3,   // v2.55: cada estrella nueva de un piso (Torre y capítulos), dentro del tope diario de la Torre
@@ -90,8 +90,12 @@
     // el traje de la temporada que viene con el Pase (Silabo lo luce en la pantalla del Pase): sale de TEMPORADAS[].traje
     get trajeTemporada() { return (WW.temporadaVigente() || {}).traje || 'ceibo'; },
     preciosMP: { mes: 3000, anio: 19900, traje: 1500, apoyo: 2500 },   // pesos; los mismos que en supabase/functions/mp-pagar (Fase 8)
-    practicasGratis: 3,   // por día; con el Pase de Mago, sin límite (docs/MONETIZACION.md)
     practicasTester: 10,  // los testers de la prueba cerrada (entran una vez con el link ?tester=bosque)
+    // v2.71 (Owen, 18/12/2026, lab/biblioteca.html): la Biblioteca reemplaza a la Práctica y al archivo. Cada desafío viejo
+    // se abre con el Pase o con un video (abierto para siempre); la partida libre (elegís el largo) es sin límite con el
+    // Pase y, sin él, libreGratisDia por día mientras no haya videos; con videos, libreConVideos gratis y un video = una
+    // partida. Repetir un desafío ya jugado no cuenta (ni ranking "Después" ni premios).
+    biblioteca: { libreGratisDia: 1, libreConVideos: 0 },
     // monedas que la Torre puede dar por día; las fuertes vienen de volver cada día (diario y misiones)
     topeTorre: 40,
     precioNombre: 300,   // cambiar el nombre (Owen, 16/12): salir del automático y el primer cambio son gratis; después, esto
@@ -188,7 +192,7 @@
       try {
         if (new URLSearchParams(location.search).get('tester') === 'bosque') {
           localStorage.setItem('ww.tester', '1'); history.replaceState(null, '', location.pathname);
-          setTimeout(() => this.toast(`🧪 Modo tester: ${CONFIG.practicasTester} prácticas por día. ¡Gracias por probar!`), 2500);
+          setTimeout(() => this.toast(`🧪 Modo tester: ${CONFIG.practicasTester} partidas libres por día. ¡Gracias por probar!`), 2500);
         }
       } catch (e) { /* sin almacenamiento */ }
       WWIconos.pintar();
@@ -209,8 +213,6 @@
       if (this.temporada) document.body.classList.add('temporada-' + this.temporada.id);
       if (window.WWEscena) { WWEscena.montar($('esc-atras'), $('esc-frente'), 'bosque'); WWEscena.intro(() => setTimeout(() => this.magos.titulo.animar('happy', 900), 2300)); }
       if (window.WWVida) { WWVida.montar($('vida'), $('fondo')); this.pintarVida(); }   // la primera pantalla no pasa por mostrar(): sin esto la araña y la luna arrancaban dormidas
-      const logo = document.querySelector('#p-titulo .logo-titulo');
-      if (logo) $('inicio-logo').appendChild(logo.cloneNode(true));
       this.vidaTitulo();
       setTimeout(() => $('p-titulo').classList.remove('con-intro'), 5000);
       this.silaboVivo();
@@ -806,7 +808,8 @@
       document.querySelectorAll('.pantalla').forEach((s) => s.classList.toggle('activa', s.id === id));
       this.pantalla = id;
       this.pantallaPrendida(id === 'p-juego');
-      if (id === 'p-practica') { this.pintarArchivo(); this.pintarPracticas(); }
+      if (id === 'p-practica') this.pintarPracticas();
+      if (id === 'p-biblioteca') this.pintarBiblioteca();
       this.magos.titulo.visible = id === 'p-titulo';
       this.magos.menu.visible = id === 'p-menu';
       this.magos.juego.visible = id === 'p-juego';
@@ -819,6 +822,7 @@
       Audio.tema(id === 'p-juego' ? (this.partida && this.partida.jefe ? 'jefe' : 'juego') : id === 'p-mapa' ? 'juego' : 'menu');
       const s = $(id); if (s) s.scrollTop = 0;
       this.pintarTabs(id);
+      if (id === 'p-menu') requestAnimationFrame(() => this.ubicarSilaboInicio());
       const fondo = FONDOS[id];
       if (fondo && this.lugar !== fondo) this.ponerLugar({ id: fondo });
       else if (!fondo && FONDOS_BOSQUE.includes(id) && this.lugar && Object.values(FONDOS).includes(this.lugar)) this.ponerLugar(null);
@@ -887,11 +891,11 @@
     /** La barra de pestañas va en las pantallas principales; en la Torre, solo si no hay una subida en curso. */
     pintarTabs(id) {
       const subida = id === 'p-mapa' && this._torre && this._torre.pa && !this._torre.pa.arcade.cerrada;
-      const con = ['p-menu', 'p-practica', 'p-rankings', 'p-mago', 'p-mapa', 'p-campanas', 'p-arbol'].includes(id) && !subida;
+      const con = ['p-menu', 'p-biblioteca', 'p-practica', 'p-desafio', 'p-rankings', 'p-mago', 'p-mapa', 'p-campanas', 'p-arbol'].includes(id) && !subida;
       $('tabbar').classList.toggle('oculto', !con);
       document.body.classList.toggle('con-tabbar', con);
       // el libro de capítulos (p-campanas) y la Torre vieja (p-mapa) son parte del Gran Ceibo: se marca esa pestaña
-      document.querySelectorAll('#tabbar [data-tab]').forEach((b) => b.classList.toggle('activa', b.dataset.tab === id || ((id === 'p-mapa' || id === 'p-campanas') && b.dataset.tab === 'p-arbol')));
+      document.querySelectorAll('#tabbar [data-tab]').forEach((b) => b.classList.toggle('activa', b.dataset.tab === id || ((id === 'p-mapa' || id === 'p-campanas') && b.dataset.tab === 'p-arbol') || ((id === 'p-practica' || id === 'p-desafio') && b.dataset.tab === 'p-biblioteca')));
     },
 
     verMisiones() {
@@ -1007,7 +1011,42 @@
     },
 
     // la del Gran Ceibo (v3) va primero y marca como vistas las viejas de la Torre (244 y 255), que ya no aplican
-    novedades() { return this.novedadesCeibo() || this.novedades244() || this.novedades255() || this.novedades263() || this.novedades264(); },
+    // la de la Biblioteca (v2.71) va después y marca las de amigos (263) y retos (264): una sola vuelta de carteles
+    novedades() { return this.novedadesCeibo() || this.novedades271() || this.novedades244() || this.novedades255() || this.novedades263() || this.novedades264(); },
+    /**
+     * v2.71 (lab/biblioteca.html): para el que ya jugaba, una vez, tres pasos: la Biblioteca (Práctica + archivo), el inicio
+     * en tres y Retá desde cualquier partida. Marca también las de amigos y retos (263 y 264), así no le salen después.
+     */
+    novedades271() {
+      const p = Estado.perfil;
+      if (!p || (p.vistos && p.vistos.nov271)) return false;
+      const jugo = (p.stats && p.stats.partidas > 0) || (p.arcade && p.arcade.partidas > 0);
+      // el mago nuevo de la 2.71 no la ve: novedadesCeibo (que corre antes) le marca nov271 junto con nov3 = 'nuevo'
+
+      if (!jugo) return false;
+      const marcar = () => { p.vistos = Object.assign({}, p.vistos, { nov271: true, nov263: true, nov264: true }); Estado.guardar(); };
+      const pase = this.tienePase();
+      const pasos = [
+        { t: T('¡NUEVO: LA BIBLIOTECA!'), h: `<div class="llaves-modal nov-iconos">${WWIconos.html('libro')}</div>
+          <p data-no-t>${T('La Práctica y el archivo ahora son la <b>Biblioteca</b>: todos los desafíos de antes, cada uno con <b>su ranking</b>, y la <b>partida libre</b>.')}</p>
+          <p data-no-t>${pase ? T('Con tu Pase, están <b>todos abiertos</b>.') : T('Los que jugaste en su día siguen abiertos. El ranking de cualquiera se mira gratis.')}</p>` },
+        { t: T('EL INICIO, EN TRES'), h: `<div class="modal-silabo" data-pose="cast"></div>
+          <p data-no-t>${T('Arriba el <b>desafío del día</b>, en el medio <b>el Gran Ceibo</b> (tocalo para subir) y abajo la <b>Biblioteca</b>.')}</p>
+          <p data-no-t>${T('En la barra de abajo, la Biblioteca está donde estaba la Práctica.')}</p>` },
+        { t: T('RETÁ DESDE CUALQUIER PARTIDA'), h: `<div class="llaves-modal nov-iconos">${WWIconos.html('amigos')}</div>
+          <p data-no-t>${T('Al terminar el desafío o un nivel del árbol, <b>retá a un amigo</b> con una palabra nueva.')}</p>
+          <p data-no-t>${T('Y en la Biblioteca, con ese mismo desafío: «Hiciste 312. ¿Lo superan?»')}</p>` },
+      ];
+      const paso = (i) => {
+        const s = pasos[i], ultimo = i === pasos.length - 1;
+        this.modal(`<h3>${s.t}</h3>${s.h}<p class="modal-nota">${i + 1} / ${pasos.length}</p>`, ultimo ? [
+          { texto: T('¡A jugar!'), clase: 'btn-secundario', accion: marcar },
+          { texto: T('Ver la Biblioteca'), clase: 'btn-primario', id: 'nov271-ir', accion: () => { marcar(); setTimeout(() => this.verBiblioteca(), 120); } },
+        ] : [{ texto: T('Siguiente'), clase: 'btn-primario', accion: () => setTimeout(() => paso(i + 1), 120) }]);
+      };
+      setTimeout(() => { if (this.pantalla === 'p-menu' && $('modal').classList.contains('oculto')) paso(0); }, 450);
+      return true;
+    },
     /**
      * v2.63 (10/12/2026): para el que ya jugaba antes de esta versión, una vez: amigos (link, código y ranking propio),
      * nombres y apodos como palabras extra y la Práctica que arranca con ¡A JUGAR!. El último paso lleva a sumar amigos.
@@ -1124,48 +1163,58 @@
       b.classList.toggle('oculto', !pase && !vende);
       b.classList.toggle('activo', pase);
       const e = pase && window.WWCompras && WWCompras.estadoPase(), d = e && e.expira ? new Date(e.expira) : null;
-      const sub = pase ? (d && !isNaN(d) ? T('Activo hasta el {f}', { f: d.toLocaleDateString('es-AR') }) : T('Activo')) : T('Vidas sin límite, todo el archivo y poderes libres');
+      const sub = pase ? (d && !isNaN(d) ? T('Activo hasta el {f}', { f: d.toLocaleDateString('es-AR') }) : T('Activo')) : T('Vidas sin límite, la Biblioteca entera y poderes libres');
       b.innerHTML = `<i class="sello-pase"></i><span class="mago-pase-txt"><b>${esc(T('Pase de Mago'))}</b><small>${esc(sub)}</small></span><em>${esc(pase ? T('Ver') : T('Sacarlo'))}</em>`;
     },
-    pintarMagoPanel(tab) {
-      const panel = $('mago-panel'), p = Estado.perfil; if (!panel || !p) return;
-      this.magoTab = tab || this.magoTab || 'cosas';
-      document.querySelectorAll('#mago-pestanas [data-mp]').forEach((b) => b.classList.toggle('on', b.dataset.mp === this.magoTab));
+    /**
+     * Mi mago A (lab/biblioteca.html, v2.71): la tienda como vidriera dorada, con tres trajes (el nuevo de la temporada
+     * primero, marcado) y los poderes. Tocarla abre la tienda; lo que antes era "Mis cosas" está adentro, en "Lo tuyo".
+     */
+    pintarMagoPanel() {
+      const vid = $('tg-vidriera'), p = Estado.perfil; if (!vid || !p) return;
       this.pintarMagoTarjeta();
-      if (this.magoTab === 'logros') { panel.innerHTML = `<p class="texto">${this.resumenLogros()}</p><div class="logros-grilla">${this.htmlLogros()}</div>`; return; }
-      if (this.magoTab === 'numeros') { panel.innerHTML = `<div class="stats">${this.htmlEstadisticas()}</div>`; return; }
-      // Mis cosas: los trajes (tocás y te lo ponés; lo que falta dice cómo se consigue) y las pociones que tenés
+      $('tg-monedas').textContent = p.monedas;
+      const mini = (v) => window.Silabo.mago(Object.assign({}, window.Silabo.OFICIAL, { colores: v.c, adorno: v.adorno, estilo: v.estilo }));
+      const nuevo = this.trajeNuevo() ? CONFIG.trajeTemporada : null;
+      const ks = Object.entries(Magos.PALETAS).filter(([k, v]) => !this.tieneTraje(k) && (v.especial ? !(v.especial.desde && this.hoy < v.especial.desde) && !v.especial.apoyo : v.nivel > 1 && v.nivel <= 100))
+        .sort(([ka, va], [kb, vb]) => (kb === nuevo) - (ka === nuevo) || (va.nivel || 0) - (vb.nivel || 0)).slice(0, 3);
+      // si ya tiene todos, se muestran los suyos (la vidriera nunca queda vacía)
+      const lista = ks.length ? ks : Object.entries(Magos.PALETAS).filter(([k]) => this.tieneTraje(k)).slice(0, 3);
+      vid.innerHTML = lista.map(([k, v]) => `<div>${k === nuevo ? `<span class="tg-nuevo">${esc(T('nuevo'))}</span>` : ''}${mini(v)}<span>${esc(v.nombre)}</span></div>`).join('')
+        + `<div class="tg-pod">${WWIconos.html('ojo')}<span>${esc(T('Poderes'))}</span></div>`;
+    },
+    /** La tienda, pestaña "Lo tuyo": los trajes (tocás y te lo ponés; lo que falta dice cómo se consigue) y las pociones. */
+    renderLoTuyo(cont) {
+      const p = Estado.perfil;
       const trajes = Object.entries(Magos.PALETAS).filter(([, v]) => v.nivel < 100 || v.especial);
       const mini = (v) => window.Silabo.mago(Object.assign({}, window.Silabo.OFICIAL, { colores: v.c, adorno: v.adorno, estilo: v.estilo }));
       const POC = [['pista', 'pista', 'Pistas'], ['tiempo', 'arena', 'Relojes'], ['ojo', 'ojo', 'Ojos'], ['escudo', 'escudo', 'Escudos'], ['vela', 'vela', 'Velas']];
-      panel.innerHTML = `<h4 class="mis-cosas-cab">Trajes</h4>
+      cont.innerHTML = `<h4 class="mis-cosas-cab">${esc(T('Pociones'))}</h4>
+        <div class="mis-pociones">${POC.map(([k, ic, n]) => `<span title="${n}">${WWIconos.html(ic)}<b>x${p.inventario[k] || 0}</b></span>`).join('')}</div>
+        <h4 class="mis-cosas-cab">${esc(T('Trajes'))}</h4>
+        <p class="mis-cosas-nota" id="mis-cosas-nota">${esc(T('Tocá un traje para ponértelo.'))}</p>
         <div class="mis-trajes">${trajes.map(([k, v]) => {
           const tiene = this.tieneTraje(k);
           return `<button class="mi-traje ${tiene ? '' : 'bloq'} ${p.sombrero === k ? 'puesto' : ''}" data-k="${k}"><span class="mini-mago">${mini(v)}</span><b>${esc(v.nombre)}</b>${tiene ? '' : `<small>${v.especial ? v.especial.precio : 'NV ' + v.nivel}</small>`}</button>`;
-        }).join('')}</div>
-        <p class="mis-cosas-nota" id="mis-cosas-nota">Tocá un traje para ponértelo.</p>
-        <h4 class="mis-cosas-cab">Pociones</h4>
-        <div class="mis-pociones">${POC.map(([k, ic, n]) => `<span title="${n}">${WWIconos.html(ic)}<b>x${p.inventario[k] || 0}</b></span>`).join('')}</div>
-        <button class="btn btn-secundario mis-cosas-tienda" id="mis-cosas-tienda">${WWIconos.html('moneda')} Conseguir más en la tienda</button>`;
-      WWIconos.pintar(panel);
-      $('mis-cosas-tienda').addEventListener('click', () => { Audio.click(); this.abrirTienda(); });
-      panel.querySelectorAll('.mi-traje').forEach((b) => b.addEventListener('click', () => {
-        const k = b.dataset.k, v = Magos.PALETAS[k], nota = $('mis-cosas-nota');
+        }).join('')}</div>`;
+      WWIconos.pintar(cont);
+      cont.querySelectorAll('.mi-traje').forEach((b) => b.addEventListener('click', () => {
+        const k = b.dataset.k, v = Magos.PALETAS[k];
         if (this.tieneTraje(k)) {
-          if (p.sombrero === k) { Audio.click(); nota.textContent = `Ya tenés puesto ${v.nombre}.`; return; }
+          if (p.sombrero === k) { Audio.click(); $('mis-cosas-nota').textContent = `Ya tenés puesto ${v.nombre}.`; return; }
           this.ponerTraje(k);
-          this.pintarMagoPanel();
+          this.renderLoTuyo(cont);
           $('mis-cosas-nota').textContent = `¡Te pusiste ${v.nombre}!`;
           return;
         }
         Audio.click();
-        nota.innerHTML = `<b>${esc(v.nombre)}</b>: ${v.especial ? 'se consigue en la tienda.' : `llega solo en el nivel ${v.nivel}, o lo adelantás con monedas.`} <a href="#" id="mis-cosas-ver">Ver en la tienda ›</a>`;
+        $('mis-cosas-nota').innerHTML = `<b>${esc(v.nombre)}</b>: ${v.especial ? 'se consigue en la tienda.' : `llega solo en el nivel ${v.nivel}, o lo adelantás con monedas.`} <a href="#" id="mis-cosas-ver">Ver en la tienda ›</a>`;
         $('mis-cosas-ver').addEventListener('click', (e) => { e.preventDefault(); this.verEnTienda(k); });
       }));
     },
     /** Abre la tienda directo en ese traje (en grande, con su botón de comprar). */
     verEnTienda(k) {
-      this.abrirTienda();
+      if (this._tiendaTab === 'tuyo' && $('tienda')) { this._tiendaTab = 'comprar'; this.renderTienda(); } else this.abrirTienda();
       setTimeout(() => {
         const fila = document.querySelector(`#tienda .tienda-item[data-k="${k}"]`);
         if (fila) { fila.scrollIntoView({ block: 'center' }); this.verTraje(k, fila); }
@@ -1205,17 +1254,81 @@
       $('btn-diario-sub').dataset.amigos = '';
       if (!jugado && !enCurso) this.amigosJugaronHoy(n);
       $('btn-diario-estado').textContent = enCurso ? 'EN CURSO' : '';
-      // rama retos (lab/reta-amigo.html, inicio C): con el desafío hecho, el botón se achica y en su lugar va "Retá a un amigo"
-      const conReto = !!jugado && this.retoDisponible();
-      $('btn-diario').classList.toggle('oculto', conReto);
-      $('inicio-hecho').classList.toggle('oculto', !conReto);
-      $('btn-retar-inicio').classList.toggle('oculto', !conReto);
-      if (conReto) {
+      // v2.71 (inicio A): con el desafío hecho, el botón se achica a una fila (y el árbol gana lugar)
+      $('btn-diario').classList.toggle('oculto', !!jugado);
+      $('inicio-hecho').classList.toggle('oculto', !jugado);
+      if (jugado) {
         const man = new Date(); man.setHours(24, 0, 0, 0);
         $('inicio-hecho-txt').textContent = T('Desafío #{n} hecho · vuelve en {h} h', { n, h: Math.max(1, Math.ceil((man - Date.now()) / 3600000)) });
         $('inicio-hecho-pts').textContent = jugado.puntos;
       }
       this.renderMisiones();
+      this.pintarInicioArbol();
+      this.pintarBiblioInicio();
+    },
+
+    /**
+     * El Gran Ceibo de cerca en el inicio (lab/biblioteca.html, inicio A): el camino alrededor de tu nivel, la región, las
+     * vidas y el cartel que juega el que sigue. Silabo (el mago vivo del inicio) se para sobre el nivel que te toca.
+     */
+    pintarInicioArbol() {
+      const zona = $('inicio-arbol'), p = Estado.perfil;
+      if (!zona || !p || !window.WWArbol || !window.WWInicioArbol) return;
+      let a; try { a = this.arbol(); } catch (e) { return; }
+      const sig = a.nivel + 1;
+      const amigos = this._amigosArbolInicio || [];
+      const amigo = amigos.filter((x) => x.nivel > sig && x.nivel <= sig + 4).sort((x, y) => x.nivel - y.nivel)[0] || null;
+      const d = WWInicioArbol.dibujar({ actual: sig, estrellas: a.estrellas || {}, amigo });
+      $('ia-dibujo').innerHTML = d.svg;
+      this._iaSil = d;
+      let reg = null; try { reg = window.WWMapaArbol && WWMapaArbol.region(sig); } catch (e) { reg = null; }
+      $('ia-region').innerHTML = `<span>${esc(reg && reg.nombre ? reg.nombre : T('Gran Ceibo'))}</span><b>· ${sig}</b>`;
+      const pase = this.tienePase(), v = this.vidasArbol(), max = WWArbol.CONFIG.vidas.max;
+      $('ia-vidas').innerHTML = pase ? `${WWIconos.html('corazon')}<b>∞</b>` : WWIconos.html('corazon').repeat(Math.max(0, Math.min(max, v.n))) + WWIconos.html('corazonVacio').repeat(Math.max(0, max - v.n));
+      $('ia-nivel').textContent = T('Nivel {n}', { n: sig });
+      // abajo del nivel: un amigo cerca (el empujoncito social) o cuánto falta para el próximo guardián
+      let sub = '';
+      if (amigo) sub = T('{a} va {n} arriba', { a: String(amigo.nombre || 'Mago').split('#')[0], n: amigo.nivel - sig });
+      else {
+        for (let k = sig; k < sig + 40; k++) { let u = null; try { u = WWArbol.ubicar(k); } catch (e) { break; } if (u && u.esJefe) { sub = k === sig ? T('¡Te espera el guardián!') : T('Guardián en {n} niveles', { n: k - sig }); break; } }
+      }
+      $('ia-sub').textContent = sub;
+      $('ia-sub').classList.toggle('oculto', !sub);
+      this.ubicarSilaboInicio();
+      if (!this._amigosArbolInicioPedido && window.WWArbolSocial && this.retoDisponible && this.retoDisponible()) this.amigosArbolInicio();
+    },
+    /** Silabo sobre el nivel actual: las cuentas del preserveAspectRatio "xMidYMax meet" del dibujo. */
+    ubicarSilaboInicio() {
+      const zona = $('inicio-arbol'), d = this._iaSil, m = $('mago-menu');
+      if (!zona || !d || !m) return;
+      const w = zona.clientWidth, h = zona.clientHeight; if (!w || !h) return;
+      const [vx, vy, vw, vh] = d.vb, s = Math.min(w / vw, h / vh);
+      const offX = (w - vw * s) / 2, offY = h - vh * s;
+      const x = offX + (d.sil.x - vx) * s, y = offY + (d.sil.y - vy) * s;
+      const ancho = Math.max(44, Math.min(76, 62 * s));
+      m.style.width = ancho + 'px';
+      m.style.left = (x - ancho / 2) + 'px';
+      // los pies, un poco arriba del centro del nivel (el mago es ~1,2 veces más alto que ancho)
+      m.style.top = (y - ancho * 1.12 - 6 * s) + 'px';
+    },
+    /** Los amigos con su nivel en el árbol (una vez por sesión; si no hay red o tabla, sin amigos y listo). */
+    amigosArbolInicio() {
+      this._amigosArbolInicioPedido = true;
+      try {
+        const r = WWArbolSocial.arbol && WWArbolSocial.arbol.amigos ? WWArbolSocial.arbol.amigos(this.claveNube()) : null;
+        if (r && r.then) r.then((l) => { if (Array.isArray(l) && l.length) { this._amigosArbolInicio = l.filter((x) => x && Number(x.nivel) > 0).map((x) => ({ nombre: x.nombre, nivel: Number(x.nivel) })); if (this.pantalla === 'p-menu') this.pintarInicioArbol(); } }).catch(() => {});
+      } catch (e) { /* sin amigos */ }
+    },
+    /** El botón de la Biblioteca en el inicio: lo que hay para hacer ahí hoy. */
+    pintarBiblioInicio() {
+      const em = $('biblio-inicio-em'), sub = $('biblio-inicio-sub'); if (!em || !Estado.perfil) return;
+      const pase = this.tienePase(), q = this.libresQuedan();
+      const ayer = WW.numeroDia() - 1;
+      const pendientes = ayer >= 1 && !this.biblioJugado(ayer);
+      sub.textContent = pase ? T('Todos los desafíos de antes, abiertos con tu Pase') : T('Los desafíos de antes y la partida libre');
+      if (!pase && q > 0) { em.innerHTML = `${WWIconos.html('vela')}<span>${esc(T(q === 1 ? '1 libre hoy' : '{n} libres hoy', { n: q }))}</span>`; em.classList.remove('oculto'); }
+      else if (pase && pendientes) { em.innerHTML = `<span>#${ayer}</span>`; em.classList.remove('oculto'); }
+      else em.classList.add('oculto');
     },
 
     pintarXp(idFill, idTxt, xp, nivelForzado) {
@@ -1235,6 +1348,14 @@
 
       $('btn-diario').addEventListener('click', () => { Audio.click(); this.jugarDiario(); });
       $('btn-arcade').addEventListener('click', () => { Audio.click(); this.verArbol(); });
+      // inicio A (v2.71): el árbol abre el mapa; el cartel juega el nivel que sigue; la Biblioteca, abajo
+      $('inicio-arbol').addEventListener('click', (e) => {
+        if (e.target.closest('#btn-pase-inicio') || e.target.closest('#mago-menu')) return;
+        if (e.target.closest('#ia-cartel')) return this.jugarNivel();
+        Audio.click(); this.verArbol();
+      });
+      $('btn-biblio-inicio').addEventListener('click', () => { Audio.click(); this.verBiblioteca(); });
+      window.addEventListener('resize', () => { if (this.pantalla === 'p-menu') this.ubicarSilaboInicio(); });
       $('mapa-jugar').addEventListener('click', () => {
         const t = this._torre; if (!t || $('mapa-jugar').disabled) return;
         Audio.click();
@@ -1242,9 +1363,12 @@
         else this.nuevaPartida('arcade');
       });
       $('mapa-tienda').addEventListener('click', () => { Audio.click(); this.abrirTienda(); });
-      this.abrirTienda = () => {
+      // la tienda: Comprar | Lo tuyo (v2.71: lo que antes era "Mis cosas" en Mi mago)
+      this.abrirTienda = (tab) => {
         if (this.trajeNuevo()) { Estado.perfil.tiendaVista = CONFIG.trajeTemporada; Estado.guardar(); }
-        this.modal(`<h3>TIENDA</h3><p class="tienda-saldo">TENÉS ${Estado.perfil.monedas} ${WWIconos.html('moneda')}</p><div class="tienda" id="tienda"></div>`, [{ texto: 'Listo', clase: 'btn-primario', accion: () => { this.pintarPerfil(); if (this.pantalla === 'p-mago') this.pintarMagoPanel(); } }]);
+        this._tiendaTab = tab === 'tuyo' ? 'tuyo' : 'comprar';
+        this.modal(`<h3>TIENDA</h3><p class="tienda-saldo">TENÉS ${Estado.perfil.monedas} ${WWIconos.html('moneda')}</p><div class="tienda-tabs"><button data-tt="comprar">${esc(T('Comprar'))}</button><button data-tt="tuyo">${esc(T('Lo tuyo'))}</button></div><div class="tienda" id="tienda"></div>`, [{ texto: 'Listo', clase: 'btn-primario', accion: () => { this.pintarPerfil(); if (this.pantalla === 'p-mago') this.pintarMagoPanel(); } }]);
+        $('modal-caja').querySelectorAll('[data-tt]').forEach((b) => b.addEventListener('click', () => { Audio.click(); this._tiendaTab = b.dataset.tt; this.renderTienda(); }));
         this.renderTienda();
       };
       $('mapa-salir').addEventListener('click', () => {
@@ -1257,7 +1381,7 @@
           { texto: 'Terminar la subida', clase: 'btn-peligro', accion: () => this.cerrarArcade(t.pa) },
         ]);
       });
-      $('btn-practica').addEventListener('click', () => { Audio.click(); this.mostrar('p-practica'); });
+      $('btn-biblioteca').addEventListener('click', () => { Audio.click(); this.verBiblioteca(); });
       // el reloj de Práctica se recuerda (de entrada, 3 minutos)
       // v2.63: el largo se marca y recién "¡A jugar!" arranca (antes tocar el largo arrancaba sin dejar cambiar el reloj)
       const resumenPractica = () => this.pintarRecordsPractica();
@@ -1280,8 +1404,9 @@
       $('btn-rankings').addEventListener('click', () => { Audio.click(); this.verRankings(this.rankTab); });
       $('btn-stats').addEventListener('click', () => { Audio.click(); this.verEstadisticas(); });
       $('btn-logros').addEventListener('click', () => { Audio.click(); this.verLogros(); });
-      document.querySelectorAll('#mago-pestanas [data-mp]').forEach((b) => b.addEventListener('click', () => { Audio.click(); this.pintarMagoPanel(b.dataset.mp); }));
-      $('btn-ayuda').addEventListener('click', () => { Audio.click(); this.tutorial(); });
+      // Mi mago A (v2.71): Ayuda lleva a las reglas (con el tutorial y "¿Qué te parece?" arriba)
+      $('btn-ayuda').addEventListener('click', () => { Audio.click(); this.mostrar('p-ayuda'); });
+      $('ayuda-tutorial').addEventListener('click', () => { Audio.click(); this.tutorial(); });
       // Mi mago → Amigos: con amigos, el ranking entre ustedes; sin amigos, invitar
       $('btn-amigos').addEventListener('click', () => { Audio.click(); this.panelAmigos('mago'); });
       $('btn-ajustes').addEventListener('click', () => { Audio.click(); this.verAjustes(); });
@@ -1292,12 +1417,12 @@
       if (typeof Audio.vigilarVisibilidad === "function") Audio.vigilarVisibilidad();
       $('aj-instalar').addEventListener('click', () => this.instalar());
       $('aj-invitar').addEventListener('click', () => { Audio.click(); this.invitar(); });
-      document.querySelectorAll('.btn-volver').forEach((b) => b.addEventListener('click', () => { Audio.click(); if (b.dataset.volver === 'p-mago') this.verMago(); else this.irMenu(); }));
+      document.querySelectorAll('.btn-volver').forEach((b) => b.addEventListener('click', () => { Audio.click(); const v = b.dataset.volver; if (v === 'p-mago') this.verMago(); else if (v === 'p-logros') this.verLogros(); else if (v === 'p-biblioteca') this.verBiblioteca(); else this.irMenu(); }));
       $('tab-inicio').addEventListener('click', () => { Audio.click(); this.irMenu(); });
       $('tab-mago').addEventListener('click', () => { Audio.click(); this.verMago(); });
       $('hud-yo').addEventListener('click', () => { Audio.click(); this.verMago(); });
       $('btn-misiones').addEventListener('click', () => { Audio.click(); this.verMisiones(); });
-      $('btn-tienda').addEventListener('click', () => { Audio.click(); this.abrirTienda(); });
+      $('mago-tienda').addEventListener('click', () => { Audio.click(); this.abrirTienda(); });
       $('mago-pase').addEventListener('click', () => { Audio.click(); this.avisoPase(); });
       // Ayuda → botón de arrepentimiento (Res. 424/2020): con el Pase de Mercado Pago lleva a su gestión; si no, al mail
       $('btn-arrepentimiento').addEventListener('click', () => { Audio.click(); if (this.tienePase()) this.gestionPase(); else this.ayudaPago(true); });
@@ -1313,9 +1438,7 @@
         Audio.click();
         this.nuevaPartida('practica', { largo: this.largoPractica || 7, reloj: $('practica-reloj').checked });
       });
-      // rama retos: las entradas a la hoja "Retar" (lab/reta-amigo.html, partes 1 y 2)
-      $('practica-retar').addEventListener('click', () => { Audio.click(); this.abrirRetar({ entrada: 'practica', pest: 'amigos', largo: this.largoPractica || 7 }); });
-      $('btn-retar-inicio').addEventListener('click', () => { Audio.click(); this.abrirRetar({ entrada: 'inicio', pest: 'link' }); });
+      // rama retos: las entradas a la hoja "Retar" (v2.71: el resultado de cada partida, el árbol, Amigos y la Biblioteca)
       $('inicio-hecho').addEventListener('click', () => { Audio.click(); this.jugarDiario(); });
       $('btn-retar').addEventListener('click', () => { Audio.click(); this.retarDesdeResultado(); });
 
@@ -1352,7 +1475,7 @@
         if (!r) return this.irMenu();
         if (r.modo === 'arcade') this.nuevaPartida('arcade');
         else if (r.modo === 'practica') this.nuevaPartida('practica', r.opts);
-        else if (r.modo === 'archivo') { this.ponerLugar({ id: FONDOS['p-practica'] }); this.mostrar('p-practica'); }
+        else if (r.modo === 'archivo') this.verDesafio(r.numero);
         else this.irMenu();
       });
       $('btn-res-menu').addEventListener('click', () => { Audio.click(); this.irMenu(); });
@@ -1378,7 +1501,7 @@
       $('aj-grilla').addEventListener('change', (e) => { Estado.perfil.ajustes.grilla = e.target.checked; Estado.guardar(); });
       $('aj-nombre').addEventListener('click', () => this.cambiarNombre());
       $('menu-nombre-btn').addEventListener('click', () => this.cambiarNombre());
-      $('aj-tutorial').addEventListener('click', () => { Audio.click(); this.tutorial(); });
+      // el tutorial vive solo en Mi mago → Ayuda (v2.71: estaba repetido en Ajustes)
       $('aj-exportar').addEventListener('click', () => this.exportar());
       $('aj-borrar').addEventListener('click', () => {
         if (this.tieneCuenta()) return this.borrarCuenta();
@@ -1624,11 +1747,14 @@
         return this.tutorial(() => { p.tutorial = true; Estado.guardar(); this.nuevaPartida(modo, opts); });
       }
       if (!opts.guia && !opts.reanudar && !opts.continuar) this.metrica('inicio');
-      // la marca de un reto desde "Jugar para retar" cuenta como una práctica del día (lab/reta-amigo.html); recibir uno, nunca
-      if ((modo === 'practica' && !opts.tutorial) || (modo === 'reto' && opts.marca && opts.entrada === 'practica')) {
-        if (this.practicasQuedan() <= 0) { this.mostrar('p-practica'); return this.avisoPracticas(); }
+      // la partida libre (v2.71): sin el Pase, CONFIG.biblioteca.libreGratisDia por día (o un video = una partida).
+      // La marca de un reto ("Jugar para retar", desde cualquier resultado) no la gasta: es para mandar
+      if (modo === 'practica' && !opts.tutorial) {
+        if (this.libresQuedan() <= 0) { if (this.pantalla !== 'p-practica') this.mostrar('p-biblioteca'); return this.avisoPracticas(); }
         this.practicasHoy().n += 1; Estado.guardar();
       }
+      // un desafío de la Biblioteca cerrado (por ejemplo, se venció el Pase con la pantalla abierta) no arranca
+      if (modo === 'archivo' && opts.fecha && !this.biblioLibre(WW.numeroDia(opts.fecha))) { this.verDesafio(WW.numeroDia(opts.fecha)); return; }
       if (this.partida && this.partida.timer) clearInterval(this.partida.timer);
       // el Gran Ceibo (v2.70) usa este mismo motor con arcade.arbol: cada nivel es una partida suelta (sin subida ni tanda)
       const arbol = modo === 'arcade' && !!opts.arbol && !!window.WWArbol;
@@ -1740,7 +1866,7 @@
     renderJuego() {
       const pa = this.partida, p = Estado.perfil;
       $('p-juego').classList.toggle('en-guia', !!pa.opts.guia);
-      $('hud-modo').textContent = pa.opts.guia ? 'PRIMERA PARTIDA' : pa.modo === 'reto' ? (pa.opts.reto ? T('RETO DE {n}', { n: String(pa.opts.reto.nombre || 'Mago').toUpperCase() }) : T('TU MARCA')) : pa.modo === 'diario' ? `DESAFÍO #${pa.numero}` : pa.modo === 'archivo' ? `ARCHIVO #${pa.numero}` : pa.modo === 'arcade' && pa.arcade.cap ? `${T(this.datosCap(pa.arcade.cap).corto || this.datosCap(pa.arcade.cap).n).toUpperCase()} · ${pa.arcade.piso}/${this.datosCap(pa.arcade.cap).pisos}` : pa.modo === 'arcade' && pa.arcade.arbol ? T(pa.jefe ? 'JEFE · NIVEL {n}' : 'NIVEL {n}', { n: pa.arcade.piso }) : pa.modo === 'arcade' ? (pa.jefe ? `JEFE · PISO ${pa.arcade.piso}` : `TORRE · PISO ${pa.arcade.piso}`) : 'PRÁCTICA';
+      $('hud-modo').textContent = pa.opts.guia ? 'PRIMERA PARTIDA' : pa.modo === 'reto' ? (pa.opts.reto ? T('RETO DE {n}', { n: String(pa.opts.reto.nombre || 'Mago').toUpperCase() }) : T('TU MARCA')) : pa.modo === 'diario' ? `DESAFÍO #${pa.numero}` : pa.modo === 'archivo' ? T('DESAFÍO #{n}', { n: pa.numero }) : pa.modo === 'arcade' && pa.arcade.cap ? `${T(this.datosCap(pa.arcade.cap).corto || this.datosCap(pa.arcade.cap).n).toUpperCase()} · ${pa.arcade.piso}/${this.datosCap(pa.arcade.cap).pisos}` : pa.modo === 'arcade' && pa.arcade.arbol ? T(pa.jefe ? 'JEFE · NIVEL {n}' : 'NIVEL {n}', { n: pa.arcade.piso }) : pa.modo === 'arcade' ? (pa.jefe ? `JEFE · PISO ${pa.arcade.piso}` : `TORRE · PISO ${pa.arcade.piso}`) : T('PARTIDA LIBRE');
       $('hud-modo').classList.toggle('jefe', !!pa.jefe);
       $('hud-vidas').innerHTML = pa.arcade && pa.arcade.arbol && pa.arcade.pase ? WWIconos.html('corazon') + '<b class="hud-infinito">∞</b>'
         : pa.arcade ? WWIconos.html('corazon').repeat(pa.arcade.vidas) + WWIconos.html('corazonVacio').repeat(Math.max(0, CONFIG.arcade.vidas - pa.arcade.vidas)) : '';
@@ -2317,8 +2443,8 @@
       if (pa.opts.guia) { this.evento('abandono', this.datosPartida(pa)); return this.terminarGuia(true); }
       if (pa.superado) return this.pisoSuperado('subir');
       const aviso = pa.modo === 'reto' ? (pa.opts.reto ? T('Si salís, el reto termina con lo que llevás: se juega una sola vez.') : T('Si salís, no se manda el reto.'))
-        : pa.modo === 'diario' ? 'El reloj sigue corriendo aunque salgas. Podés volver desde el menú si queda tiempo.' : pa.modo === 'archivo' ? 'Si salís, este desafío del archivo no se guarda.' : pa.arcade && pa.arcade.arbol ? T(pa.arcade.pase ? 'Si salís, este nivel cuenta como intento. Con el Pase no gastás vidas y nunca bajás de nivel.' : 'Si salís, este nivel cuenta como intento: gastás una vida. Nunca bajás de nivel.')
-        : pa.arcade && pa.arcade.cap ? T('Los pisos que pasaste quedan, pero este cuenta como intento: perdés una vida (si es la última, te la guardo).') : pa.modo === 'arcade' ? 'Tu subida queda guardada, pero este piso cuenta como intento: perdés una vida (si es la última, te la guardo).' : 'La práctica no se guarda.';
+        : pa.modo === 'diario' ? 'El reloj sigue corriendo aunque salgas. Podés volver desde el menú si queda tiempo.' : pa.modo === 'archivo' ? T('Si salís, esta partida no se guarda.') : pa.arcade && pa.arcade.arbol ? T(pa.arcade.pase ? 'Si salís, este nivel cuenta como intento. Con el Pase no gastás vidas y nunca bajás de nivel.' : 'Si salís, este nivel cuenta como intento: gastás una vida. Nunca bajás de nivel.')
+        : pa.arcade && pa.arcade.cap ? T('Los pisos que pasaste quedan, pero este cuenta como intento: perdés una vida (si es la última, te la guardo).') : pa.modo === 'arcade' ? 'Tu subida queda guardada, pero este piso cuenta como intento: perdés una vida (si es la última, te la guardo).' : T('Si salís, esta partida no se guarda.');
       this.modal(`<h3>¿SALIR?</h3><p>${aviso}</p>`, [
         { texto: 'Seguir jugando', clase: 'btn-secundario' },
         { texto: 'Salir', clase: 'btn-peligro', accion: () => { this.evento('abandono', this.datosPartida(pa)); if (pa.modo === 'reto' && pa.opts.reto) this.terminar('manual'); else if (pa.modo === 'practica' || pa.modo === 'archivo' || pa.modo === 'reto') this.abandonarPractica(); else if (pa.modo === 'diario') this.salirDiario(); else this.dejarPiso(pa); } },
@@ -2370,142 +2496,212 @@
       while (ks.length > 120) delete reg[ks.shift()];
     },
 
-    /**
-     * Archivo de desafíos (en Práctica): los días anteriores, del más nuevo al más viejo.
-     * Con el Pase, todos abiertos. Sin el Pase (lab/practica-archivo.html, B · Llaves): cada uno se abre para siempre con
-     * una llave; los que ya jugaste (ese día o en el archivo) quedan abiertos, son tuyos.
-     */
-    pintarArchivo() {
-      const cont = $('archivo'); if (!cont || !Estado.perfil) return;
-      const p = Estado.perfil, hoyN = WW.numeroDia(), pase = this.tienePase();
-      // v2.44.2: filtro (todos, sin jugar, jugados) y un botón para ir directo al próximo sin jugar
-      const filtro = this._archivoFiltro || 'todos';
-      const dias = [];
-      for (let n = hoyN - 1, i = 0; n >= 1 && i < CONFIG.archivoDias; n--, i++) {
-        const fecha = new Date(); fecha.setDate(fecha.getDate() - (hoyN - n));
-        const jugado = (p.archivo && p.archivo[n]) || p.diarios[K(WW.claveDia(fecha))];
-        const libre = i < CONFIG.archivoGratis || pase || !!jugado || Estado.archivoAbierto(n);   // los abiertos en la beta con llave siguen abiertos
-        dias.push({ n, fecha, libre, jugado });
+    // ============================================================ Biblioteca (v2.71, lab/biblioteca.html, A)
+    // Reemplaza a la Práctica y al archivo: todos los desafíos de antes, cada uno con su ranking ("En su día" y "Después"),
+    // y la partida libre. Un desafío se abre con el Pase o con un video (para siempre); los que jugaste en su día siguen
+    // abiertos. Mirar el ranking de cualquiera es gratis. Repetir uno ya jugado no cuenta (ni ranking ni premios).
+
+    /** Clave de un desafío en p.archivo y en el libro de abiertos: el número en español; 'en:52' en otro idioma. */
+    biblioClave(n) { return IDIOMA_DATOS === 'es' ? String(n) : `${IDIOMA_DATOS}:${n}`; },
+    /** La fecha (Date, al mediodía) del desafío número n. */
+    fechaDesafio(n) { const d = new Date(this.hoy + 'T12:00:00'); d.setDate(d.getDate() - (WW.numeroDia() - n)); return d; },
+    /** Lo que jugaste de ese desafío: {donde: 'dia' | 'biblio', puntos, rango, palabra, encontradas, mejor} o null. */
+    biblioJugado(n) {
+      const p = Estado.perfil; if (!p) return null;
+      const d = p.diarios[K(WW.claveDia(this.fechaDesafio(n)))];
+      if (d) return { donde: 'dia', puntos: d.puntos, rango: d.rango, palabra: d.palabra, encontradas: d.encontradas || [], mejor: '' };
+      const a = p.archivo && p.archivo[this.biblioClave(n)];
+      return a ? { donde: 'biblio', puntos: a.puntos, rango: a.rango, palabra: a.palabra, encontradas: a.encontradas || [], mejor: a.mejor || '' } : null;
+    },
+    /** ¿Se puede jugar? Con el Pase, todos; sin él, los jugados (en su día o en la Biblioteca) y los abiertos con video. */
+    biblioLibre(n) { return this.tienePase() || !!this.biblioJugado(n) || Estado.archivoAbierto(this.biblioClave(n)); },
+    videosHay() { return !!(window.WWAnuncios && WWAnuncios.disponible()); },
+    idiomaFecha() { return { en: 'en-US', pt: 'pt-BR' }[IDIOMA_DATOS] || 'es-AR'; },
+
+    verBiblioteca() {
+      this.ponerLugar({ id: FONDOS['p-biblioteca'] });
+      this.hoy = WW.claveDia();
+      this.mostrar('p-biblioteca');
+    },
+    pintarBiblioteca() {
+      const cont = $('biblio-lista'); if (!cont || !Estado.perfil) return;
+      const pase = this.tienePase(), vende = this.playBilling || this.pagoWebDisponible(), video = this.videosHay();
+      const hoyN = WW.numeroDia(), filtro = this._biblioFiltro || 'todos', loc = this.idiomaFecha();
+      // la partida libre
+      const q = this.libresQuedan();
+      $('biblio-libre-sub').textContent = pase ? T('Elegís el largo. Sin límite con tu Pase')
+        : q > 0 ? T(q === 1 ? 'Elegís el largo · te queda 1 hoy' : 'Elegís el largo · te quedan {n} hoy', { n: q })
+          : video ? T('Ver un video: una partida') : T('Mañana hay otra. Sin límite con el Pase');
+      $('biblio-libre-acc').innerHTML = pase ? '<i class="sello-pase"></i>' : q > 0 ? `<span class="pill oro">${esc(T('Jugar ▸'))}</span>`
+        : video ? `<span class="pill">${WWIconos.html('video')}</span>` : '<i class="sello-pase"></i>';
+      $('biblio-oferta').classList.toggle('oculto', pase || !vende);
+      $('biblio-oferta-sub').textContent = T('Con el Pase, todos los desafíos y la partida libre sin límite');
+      const nota = $('biblio-nota');
+      nota.classList.toggle('oculto', pase);
+      nota.innerHTML = esc(T(video ? 'Cada desafío se abre con el Pase o con un video, para siempre. Los que jugaste en su día siguen abiertos.' : 'Los que jugaste en su día siguen abiertos. Mirar el ranking de cualquiera es gratis.'));
+      // los filtros
+      const fs = $('biblio-filtros');
+      fs.querySelectorAll('[data-f]').forEach((b) => b.classList.toggle('on', b.dataset.f === filtro));
+      if (!fs.dataset.listo) {
+        fs.dataset.listo = '1';
+        fs.addEventListener('click', (e) => { const b = e.target.closest('button[data-f]'); if (!b) return; Audio.click(); this._biblioFiltro = b.dataset.f; this.pintarBiblioteca(); });
       }
-      const llaves = Estado.llaves();
-      const filas = dias.filter((x) => filtro === 'todos' || (filtro === 'pendientes' ? !x.jugado : !!x.jugado)).map(({ n, fecha, libre, jugado }) => {
-        const r = jugado && WW.RANGOS.find((x) => x.nombre === jugado.rango);
-        const dia = `${String(fecha.getDate()).padStart(2, '0')}/${String(fecha.getMonth() + 1).padStart(2, '0')}`;
-        return `<button class="archivo-fila${libre ? '' : ' bloqueado'}${libre && !jugado ? ' pendiente' : ''}" data-n="${n}" data-dias="${hoyN - n}"><b>#${n}</b><span>${dia}${libre ? '' : CONFIG.llaves.activas ? `<small class="con-llave">${WWIconos.html('llave')}<span>${T('Abrir con una llave')}</span></small>` : `<small>${T('guardado para el Pase de Mago')}</small>`}</span>`
-          + (jugado ? `<em>${r ? r.icono : ''} ${jugado.puntos} pts</em>` : libre ? `<em>${T('Jugar')}</em>` : CONFIG.llaves.activas ? '' : '<em><i class="sello-pase"></i></em>') + '</button>';
+      // las filas, agrupadas por mes, del más nuevo al más viejo
+      const amigos = this.biblioAmigos();
+      let html = '', mes = '', cuantas = 0;
+      for (let n = hoyN - 1; n >= 1; n--) {
+        const jugado = this.biblioJugado(n), libre = pase || !!jugado || Estado.archivoAbierto(this.biblioClave(n));
+        const fecha = this.fechaDesafio(n), ams = (amigos && amigos[WW.claveDia(fecha)]) || [];
+        if (filtro === 'pendientes' && jugado) continue;
+        if (filtro === 'jugados' && !jugado) continue;
+        if (filtro === 'amigos' && !ams.length) continue;
+        const m = fecha.toLocaleDateString(loc, { month: 'long', year: 'numeric' });
+        if (m !== mes) { mes = m; html += `<h4 class="biblio-mes">${esc(m)}</h4>`; }
+        const dia = fecha.toLocaleDateString(loc, { weekday: 'short', day: 'numeric', month: 'numeric' });
+        const mejor = ams[0];
+        const sub = jugado ? T(jugado.donde === 'dia' ? 'lo jugaste ese día' : 'lo jugaste en la Biblioteca')
+          : mejor ? T('{a} hizo {p}', { a: mejor.nombre, p: mejor.puntos }) : n === hoyN - 1 ? T('ayer') : '';
+        const caritas = ams.length ? `<span class="caritas">${ams.slice(0, 3).map((a, i) => `<i style="background:${['#e8907a', '#9fc6e0', '#c9b3e8'][i]}">${esc(String(a.nombre || '?').charAt(0).toUpperCase())}</i>`).join('')}</span>` : '';
+        const acc = jugado ? `${WWIconos.html(jugado.donde === 'dia' ? 'calendario' : 'libro')}<span>${jugado.puntos}</span>`
+          : libre ? `<span>${esc(T('Jugar ▸'))}</span>` : video ? `${WWIconos.html('video')}<span>${esc(T('Abrir'))}</span>` : '<i class="sello-pase"></i>';
+        html += `<button class="fila-b${libre ? '' : ' bloq'}" data-n="${n}"><b>#${n}</b><span class="d">${esc(dia)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>${caritas}<em>${acc}</em></button>`;
+        cuantas++;
+      }
+      cont.innerHTML = html || `<p class="biblio-vacio">${esc(hoyN <= 1 ? T('Todavía no hay desafíos de antes: la Biblioteca empieza mañana.') : filtro === 'pendientes' ? T('¡Los jugaste todos!') : filtro === 'amigos' ? T('Tus amigos todavía no jugaron ninguno de estos.') : T('Todavía no jugaste ninguno.'))}</p>`;
+      cont.dataset.cuantas = String(cuantas);
+      if (!cont.dataset.listo) {
+        cont.dataset.listo = '1';
+        cont.addEventListener('click', (e) => { const b = e.target.closest('.fila-b'); if (!b) return; Audio.click(); this.verDesafio(Number(b.dataset.n)); });
+        $('biblio-libre').addEventListener('click', () => { Audio.click(); this.abrirLibre(); });
+        $('biblio-oferta').addEventListener('click', () => { Audio.click(); this.evento('archivo_toco', { modo: 'archivo', dato: 'oferta' }); this.avisoPase(); });
+      }
+    },
+    /**
+     * Lo que jugaron mis amigos estos días, por fecha ({'2026-12-17': [{nombre, puntos}]}, el mejor primero), para las
+     * caritas. Se pide una vez cada 2 minutos; mientras llega (o sin red, o sin amigos) no hay caritas.
+     */
+    biblioAmigos() {
+      const c = this._biblioAm;
+      if (c && Date.now() - c.t < 120000) return c.datos;
+      if (!(window.WWAmigos && Ranking.activo() && WWAmigos.ranking)) return null;
+      this._biblioAm = { t: Date.now(), datos: c ? c.datos : null };
+      const desde = WW.claveDia(this.fechaDesafio(Math.max(1, WW.numeroDia() - 120)));
+      const yo = Ranking.miId(this.claveNube());
+      Promise.resolve().then(() => WWAmigos.ranking(this.claveNube(), 'dias', { desde })).then((filas) => {
+        if (!Array.isArray(filas)) return;
+        const datos = {};
+        for (const f of filas) { if (!f || f.usuario === yo || !f.fecha) continue; (datos[f.fecha] = datos[f.fecha] || []).push({ nombre: String(f.nombre || '').split('#')[0], puntos: f.puntos, usuario: f.usuario }); }
+        for (const k of Object.keys(datos)) datos[k].sort((a, b) => b.puntos - a.puntos);
+        this._biblioAm = { t: Date.now(), datos };
+        if (this.pantalla === 'p-biblioteca') this.pintarBiblioteca();
+      }).catch(() => {});
+      return this._biblioAm.datos;
+    },
+
+    /** Un desafío de la Biblioteca: tu marca, su ranking (En su día | Después, Todos | Amigos) y lo que se puede hacer. */
+    verDesafio(n) {
+      this._bd = { n, tab: this._bd && this._bd.n === n ? this._bd.tab : 'dia', filtro: this._bd && this._bd.n === n ? this._bd.filtro : 'todos', datos: {} };
+      const pase = this.tienePase(), jugado = this.biblioJugado(n), libre = this.biblioLibre(n);
+      this.evento('archivo_toco', { modo: 'archivo', dato: pase ? 'pase' : jugado ? 'jugado' : libre ? 'abierto' : this.videosHay() ? 'video' : 'sin_pase', palabras: n });
+      const fecha = this.fechaDesafio(n), loc = this.idiomaFecha();
+      const letras = WW.palabraDelDia(this.pool, fecha).desafio.p.length;
+      $('bd-titulo').textContent = T('Desafío #{n}', { n });
+      $('bd-sub').textContent = `${fecha.toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long' })} · ${T('{n} letras', { n: letras })}`;
+      const r = jugado && WW.RANGOS.find((x) => x.nombre === jugado.rango);
+      $('bd-placa').innerHTML = jugado
+        ? `<span class="pts">${jugado.puntos}</span><span><b>${esc(T(jugado.donde === 'dia' ? 'Lo jugaste en su día' : 'Lo jugaste en la Biblioteca'))}</b><br>${r ? `${r.icono} ${esc(T(r.nombre))}` : ''}${jugado.encontradas.length ? ` · ${esc(T('{n} palabras', { n: jugado.encontradas.length }))}` : ''}</span>`
+        : `<span class="pts">—</span><span><b>${esc(T('Todavía no lo jugaste'))}</b><br>${esc(T(libre ? 'Está abierto: cuando quieras.' : 'Su ranking se mira gratis.'))}</span>`;
+      this.pintarAccionesDesafio(n);
+      this.pintarTablaDesafio();
+      this.mostrar('p-desafio');
+      // los dos rankings: el del día (partidas_diario) y el de después (sin la migración de la Biblioteca, null: no se muestra)
+      const bd = this._bd, clave = WW.claveDia(fecha);
+      const pedir = (k, f) => Promise.resolve().then(f).catch(() => null).then((l) => { if (this._bd !== bd) return; bd.datos[k] = l; this.pintarTablaDesafio(); });
+      if (Ranking.activo()) {
+        pedir('dia', () => Ranking.topDiario(clave, 200));
+        pedir('despues', () => Ranking.topBiblioteca(n, 200));
+      } else { bd.datos.dia = null; bd.datos.despues = null; this.pintarTablaDesafio(); }
+      if (window.WWAmigos && Ranking.activo()) Promise.resolve().then(() => WWAmigos.lista(this.claveNube())).then((l) => { if (this._bd === bd && Array.isArray(l)) { bd.amigos = new Set(l.map((a) => a.amigo)); this.pintarTablaDesafio(); } }).catch(() => {});
+    },
+    pintarTablaDesafio() {
+      const bd = this._bd, t = $('bd-tabla'); if (!bd || !t) return;
+      const yo = Ranking.activo() ? Ranking.miId(this.claveNube()) : null;
+      const dia = bd.datos.dia, desp = bd.datos.despues;
+      // sin la tabla "Después" en la base (o sin red), queda solo "En su día"
+      const conDespues = Array.isArray(desp);
+      if (!conDespues && bd.tab === 'despues') bd.tab = 'dia';
+      const num = (l) => (Array.isArray(l) ? ` <small>${l.length >= 200 ? '200+' : l.length}</small>` : '');
+      let filas = bd.tab === 'despues' ? desp : dia;
+      const cargando = filas === undefined;
+      if (Array.isArray(filas) && bd.filtro === 'amigos') filas = filas.filter((f) => f.usuario === yo || (bd.amigos && bd.amigos.has(f.usuario)));
+      let cuerpo = '';
+      if (cargando) cuerpo = `<div class="bd-vacio">${esc(T('Cargando…'))}</div>`;
+      else if (!Array.isArray(filas)) cuerpo = `<div class="bd-vacio">${esc(T(Ranking.activo() ? 'Sin conexión. El ranking necesita internet.' : 'El ranking necesita internet.'))}</div>`;
+      else if (!filas.length) cuerpo = `<div class="bd-vacio">${esc(T(bd.filtro === 'amigos' ? 'Ninguno de tus amigos todavía.' : 'Todavía nadie.'))}</div>`;
+      else {
+        const fila = (f, i) => `<div class="bd-r${f.usuario === yo ? ' yo' : ''}"><b>${i + 1}</b><span>${esc(String(f.nombre || 'Mago'))}${f.usuario === yo ? ` <small>${esc(T('vos'))}</small>` : ''}</span><em>${f.puntos}</em></div>`;
+        const mio = filas.findIndex((f) => f.usuario === yo);
+        cuerpo = filas.slice(0, 10).map(fila).join('');
+        if (mio >= 10) cuerpo += `<div class="bd-sep">···</div>${fila(filas[mio], mio)}`;
+      }
+      t.innerHTML = `<div class="bd-tabs">${['dia', 'despues'].filter((k) => k === 'dia' || conDespues).map((k) => `<button data-t="${k}" class="${bd.tab === k ? 'on' : ''}">${esc(T(k === 'dia' ? 'En su día' : 'Después'))}${num(k === 'dia' ? dia : desp)}</button>`).join('')}</div>
+        ${cuerpo}
+        <div class="bd-filtro">${['todos', 'amigos'].map((k) => `<button data-f="${k}" class="${bd.filtro === k ? 'on' : ''}">${esc(T(k === 'todos' ? 'Todos' : 'Amigos'))}</button>`).join('')}</div>`;
+      t.querySelectorAll('[data-t]').forEach((b) => b.addEventListener('click', () => { Audio.click(); bd.tab = b.dataset.t; this.pintarTablaDesafio(); }));
+      t.querySelectorAll('[data-f]').forEach((b) => b.addEventListener('click', () => { Audio.click(); bd.filtro = b.dataset.f; this.pintarTablaDesafio(); }));
+    },
+    pintarAccionesDesafio(n) {
+      const c = $('bd-acciones'); if (!c) return;
+      const pase = this.tienePase(), jugado = this.biblioJugado(n), libre = this.biblioLibre(n), video = this.videosHay();
+      const vende = this.playBilling || this.pagoWebDisponible();
+      const carta = (id, ic, b, s) => `<button class="bd-jugar" id="${id}">${ic}<span><b>${esc(b)}</b><small>${esc(s)}</small></span></button>`;
+      let html = '';
+      if (jugado) {
+        if (this.retoDisponible()) html += `<button class="bd-retar" id="bd-retar">${WWIconos.html('amigos')}<span><b>${esc(T('Retá a un amigo con el #{n}', { n }))}</b><small>${esc(T('Hiciste {p}. ¿Lo superan?', { p: jugado.puntos }))}</small></span></button>`;
+        html += `<div class="bd-dos"><button class="btn btn-secundario" id="bd-palabras">${esc(T('Mis palabras'))}</button><button class="btn btn-secundario" id="bd-otra">${esc(T('Jugar otra vez'))}</button></div>`;
+        html += `<p class="bd-nota">${esc(T('Repetirlo no cuenta: vale la primera vez.'))}</p>`;
+      } else if (libre) {
+        html += carta('bd-jugar', WWIconos.html('calendario'), T('Jugar el #{n}', { n }), T('3 minutos · la primera vez cuenta para el ranking de Después'));
+      } else {
+        if (video) html += carta('bd-video', WWIconos.html('video'), T('Ver un video y jugarlo'), T('Queda abierto para siempre'));
+        if (vende) html += `<button class="bd-jugar" id="bd-pase"><i class="sello-pase"></i><span><b>${esc(T('Abrilo con el Pase de Mago'))}</b><small>${esc(T('Y todos los demás, mientras tengas el Pase'))}</small></span></button>`;
+        if (!video && !vende) html += `<p class="bd-nota">${esc(T('Se abre con el Pase de Mago. Por ahora, en tu país se consigue desde la app de Android.'))}</p>`;
+        else html += `<p class="bd-nota">${esc(T('Mirar el ranking es gratis.'))}</p>`;
+      }
+      c.innerHTML = html;
+      WWIconos.pintar(c);
+      const on = (id, f) => { const b = $(id); if (b) b.addEventListener('click', () => { Audio.click(); f(); }); };
+      on('bd-jugar', () => this.jugarDesafio(n));
+      on('bd-otra', () => this.jugarDesafio(n));
+      on('bd-pase', () => this.avisoPase());
+      on('bd-video', () => this.videoDesafio(n));
+      on('bd-palabras', () => this.verMisPalabras(n));
+      on('bd-retar', () => {
+        const j = this.biblioJugado(n); if (!j) return;
+        const base = j.palabra || WW.palabraDelDia(this.pool, this.fechaDesafio(n)).desafio.p;
+        this.abrirRetar({ entrada: 'biblioteca', pest: 'amigos', marca: { base, puntos: j.puntos, palabras: j.encontradas.length, mejor: j.mejor || '', encontradas: j.encontradas.slice(0, 300), origen: 'archivo' } });
       });
-      const vacio = !dias.length ? T('Todavía no hay días anteriores: el archivo empieza mañana.') : filtro === 'pendientes' ? T('¡Los jugaste todos!') : T('Todavía no jugaste ninguno del archivo.');
-      cont.innerHTML = filas.join('') || `<p class="texto">${vacio}</p>`;
-      const fs = $('archivo-filtros');
-      if (fs) {
-        fs.classList.toggle('oculto', !dias.length);
-        fs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.f === filtro));
-        fs.onclick = (e) => { const b = e.target.closest('button[data-f]'); if (!b) return; Audio.click(); this._archivoFiltro = b.dataset.f; this.pintarArchivo(); };
-      }
-      const txt = document.querySelector('.archivo-texto');
-      if (txt) txt.textContent = pase ? T('Los desafíos de días anteriores, con reloj y sin poderes. No cuentan para el ranking ni para la racha.')
-        : CONFIG.llaves.activas ? T('Cada desafío del día que terminás te da una llave. Con una llave abrís uno del archivo para siempre. No cuentan para el ranking ni para la racha.')
-        : T('Con el Pase de Mago jugás los desafíos de días anteriores. No cuentan para el ranking ni para la racha.');
-      // el saldo de llaves y cómo conseguir más (sin el Pase)
-      const ll = $('archivo-llaves');
-      if (ll) {
-        ll.classList.toggle('oculto', pase || !dias.length || !CONFIG.llaves.activas);
-        ll.innerHTML = `<span class="chip-llaves">${WWIconos.html('llave')}<span>${llaves === 1 ? T('1 llave') : T('{n} llaves', { n: llaves })}</span></span><button class="como" type="button">${T('¿Cómo consigo llaves?')}</button>`;
-        ll.querySelector('.como').onclick = () => { Audio.click(); this.sinLlaves(null); };
-      }
-      const ap = $('archivo-pase');
-      if (ap) {
-        ap.classList.toggle('oculto', pase || !dias.length || !(this.playBilling || this.pagoWebDisponible()));
-        ap.onclick = () => { Audio.click(); this.avisoPase(); };
-      }
-      const sig = dias.find((x) => x.libre && !x.jugado), bs = $('archivo-sig');
-      if (bs) {
-        bs.classList.toggle('oculto', !sig);
-        if (sig) { bs.textContent = T('Jugar el #{n}, el más nuevo que te falta', { n: sig.n }); bs.onclick = () => { Audio.click(); this.nuevaPartida('archivo', { fecha: sig.fecha }); }; }
-      }
-      cont.onclick = (e) => {
-        const b = e.target.closest('.archivo-fila'); if (!b) return;
-        Audio.click();
-        const n = Number(b.dataset.n), bloq = b.classList.contains('bloqueado');
-        const fecha = new Date(); fecha.setDate(fecha.getDate() - Number(b.dataset.dias));
-        // archivo_toco: cuántos quieren el archivo y con qué lo abrirían (las filas ya abiertas sin el Pase no se cuentan)
-        if (pase || bloq) this.evento('archivo_toco', { modo: 'archivo', dato: pase ? 'pase' : !CONFIG.llaves.activas ? 'sin_pase' : Estado.llaves() > 0 ? 'con_llave' : 'sin_llave', palabras: n });
-        if (bloq) return CONFIG.llaves.activas ? this.abrirArchivo(n, fecha) : this.avisoPase();
-        this.nuevaPartida('archivo', { fecha });
-      };
     },
-
-    /** Una fila cerrada del archivo: con llaves, se confirma y se abre para siempre; sin llaves, cómo conseguir una. */
-    abrirArchivo(n, fecha) {
-      const k = Estado.llaves();
-      if (k <= 0) return this.sinLlaves(n, fecha);
-      this.modal(`<h3>${esc(T('¿ABRIR EL #{n}?', { n }))}</h3><div class="llaves-modal">${WWIconos.html('llave').repeat(Math.min(k, CONFIG.llaves.max))}</div>
-        <p>${esc(T('Usás una llave y el desafío #{n} queda abierto para siempre: lo jugás ahora y lo podés repetir cuando quieras.', { n }))}</p>
-        <p class="modal-nota">${esc(k - 1 === 1 ? T('Después te queda 1 llave.') : T('Después te quedan {n} llaves.', { n: k - 1 }))}</p>`, [
-        { texto: T('Ahora no'), clase: 'btn-secundario' },
-        { texto: T('Abrir y jugar'), clase: 'btn-primario', accion: () => {
-          if (!Estado.abrirConLlave(n, this.hoy)) return;
-          Estado.guardar(); this.pintarArchivo();
-          this.nuevaPartida('archivo', { fecha });
-        } },
-      ]);
+    jugarDesafio(n) {
+      if (!this.biblioLibre(n)) return this.pintarAccionesDesafio(n);
+      this.nuevaPartida('archivo', { fecha: this.fechaDesafio(n) });
     },
-
-    /**
-     * Sin llaves (o "¿Cómo consigo llaves?" con `n` null): las formas de conseguir una, todas opcionales. El desafío de
-     * hoy si falta, un video con premio (si hay anuncios, hasta 2 por día), 120 monedas o el Pase. "Ahora no" siempre.
-     */
-    sinLlaves(n, fecha) {
-      const p = Estado.perfil, k = Estado.llaves(), max = CONFIG.llaves.max, precio = CONFIG.llaves.precio;
-      const A = window.WWAnuncios, videos = Estado.llavesVideo(this.hoy);
-      const diarioFalta = !(p.diarios && p.diarios[K(this.hoy)]) && !Estado.perfil.llaves.ganadas['d' + this.hoy];
-      const video = !!(A && A.disponible()) && videos < CONFIG.llaves.videosDia && k < max;
-      const vende = (this.playBilling || this.pagoWebDisponible()) && !this.tienePase();
-      const lleno = k >= max;
-      const despues = () => { this.pintarArchivo(); if (n) this.abrirArchivo(n, fecha); };
-      const intro = lleno ? T('Ya tenés {n} llaves, el máximo: abrí un desafío del archivo para seguir juntando.', { n: max })
-        : n ? T('Con una llave abrís el #{n} para siempre. Así se consiguen:', { n }) : T('Con una llave abrís un desafío del archivo para siempre. Así se consiguen:');
-      const formas = [
-        [WWIconos.html('calendario'), T('Terminá el desafío del día: 1 llave por día.')],
-        A && A.disponible() ? [WWIconos.html('video'), T('Mirá un video corto: 1 llave (hasta {n} por día).', { n: CONFIG.llaves.videosDia })] : null,
-        [WWIconos.html('moneda'), T('Comprala con {n} monedas.', { n: precio })],
-      ].filter(Boolean);
-      this.modal(`<h3>${esc(T(k ? 'LLAVES DEL ARCHIVO' : 'SIN LLAVES POR AHORA'))}</h3><div class="llaves-modal">${WWIconos.html('llave').repeat(Math.min(k, max))}${WWIconos.html('llave').replace('class="ic"', 'class="ic vacia"').repeat(Math.max(0, max - k))}</div>
-        <p>${esc(intro)}</p>${lleno ? '' : `<ul class="llaves-formas">${formas.map(([ic, t]) => `<li>${ic}<span>${esc(t)}</span></li>`).join('')}</ul>`}`, [
-        diarioFalta && !lleno ? { texto: T('Jugar el desafío de hoy'), clase: 'btn-primario', accion: () => this.jugarDiario() } : null,
-        video ? { texto: T('Ver un video: +1 llave'), clase: diarioFalta ? 'btn-secundario' : 'btn-primario', accion: () => this.videoLlave(despues) } : null,
-        !lleno ? { texto: T('Comprar una por {n} monedas', { n: precio }), clase: 'btn-secundario', accion: () => this.comprarLlave(despues) } : null,
-        vende ? { texto: T('Todo el archivo con el Pase'), clase: 'btn-secundario', accion: () => this.avisoPase() } : null,
-        { texto: T('Ahora no'), clase: 'btn-secundario', atras: true },
-      ].filter(Boolean));
-      // varias opciones: una debajo de la otra (en fila no entran a 375 px)
-      const fila = $('modal-caja').querySelector('.fila:last-child'); if (fila) fila.classList.add('fila-columna');
-    },
-
-    /** Una llave por 120 monedas (si faltan, se avisa sin retar). */
-    comprarLlave(despues) {
-      const p = Estado.perfil, precio = CONFIG.llaves.precio;
-      if (p.monedas < precio) { this.toast(`${WWIconos.html('moneda')}<div>${esc(T('Te faltan {n} monedas: se juntan jugando.', { n: precio - p.monedas }))}</div>`); return; }
-      if (!Estado.ganarLlave('compra', this.hoy, { max: CONFIG.llaves.max })) return;
-      Estado.sumarMonedas(-precio); Estado.guardar(); Audio.moneda();
-      this.toast(`${WWIconos.html('llave')}<div><b>${esc(T('+1 llave del archivo'))}</b></div>`, 'logro');
-      if (despues) despues();
-    },
-
-    /**
-     * Video con premio (WWAnuncios.conPremio): lo elige el jugador y el premio está dicho antes. Si el video no carga,
-     * la llave se da igual y se avisa con cariño (lab/practica-archivo.html, reglas de los videos).
-     */
-    videoLlave(despues) {
-      const A = window.WWAnuncios; if (!A || !A.disponible()) return;
-      Promise.resolve().then(() => A.conPremio('llave')).catch(() => ({ falla: true })).then((r) => {
+    /** Un video abre ESE desafío para siempre (si el video no carga, se abre igual: no es culpa del mago). */
+    videoDesafio(n) {
+      const A = window.WWAnuncios; if (!A || !A.disponible()) return this.avisoPase();
+      Promise.resolve().then(() => A.conPremio('desafio')).catch(() => ({ falla: true })).then((r) => {
         if (!r || !(r.premio || r.falla)) { this.toast(`${WWIconos.html('video')}<div>${esc(T('El video se cortó antes del final. Cuando quieras, probamos de nuevo.'))}</div>`); return; }
-        if (!Estado.ganarLlave('video', this.hoy, { max: CONFIG.llaves.max, topeVideo: CONFIG.llaves.videosDia })) return;
-        Estado.guardar();
-        this.toast(`${WWIconos.html('llave')}<div><b>${esc(T('+1 llave del archivo'))}</b>${r.premio ? '' : `<br><small>${esc(T('El video no cargó, pero la llave es tuya igual.'))}</small>`}</div>`, 'logro');
-        if (despues) despues();
+        Estado.abrirConVideo(this.biblioClave(n), this.hoy); Estado.guardar();
+        this.toast(`${WWIconos.html('libro')}<div><b>${esc(T('El #{n} es tuyo para siempre', { n }))}</b>${r.premio ? '' : `<br><small>${esc(T('El video no cargó, pero te lo abrí igual.'))}</small>`}</div>`, 'logro');
+        this.jugarDesafio(n);
       });
     },
+    verMisPalabras(n) {
+      const j = this.biblioJugado(n); if (!j) return;
+      const l = j.encontradas.slice().sort((a, b) => b.length - a.length || a.localeCompare(b));
+      this.modal(`<h3>${esc(T('TUS PALABRAS DEL #{n}', { n }))}</h3>${l.length ? `<div class="hist-palabras" data-no-t>${l.map((w) => `<span class="chip-palabra">${esc(w.toUpperCase())}</span>`).join(' ')}</div>` : `<p>${esc(T('De ese día no quedaron guardadas tus palabras.'))}</p>`}`, [{ texto: T('Listo'), clase: 'btn-primario' }]);
+    },
+
 
     /**
      * Compras de Play (game/js/compras.js): son del celular (de la cuenta de Google), no de un mago.
@@ -2526,7 +2722,8 @@
       if (!Estado.perfil) return;
       const pant = document.querySelector('.pantalla:not(.oculto)');
       if (pant && pant.id === 'p-tienda') this.renderTienda();
-      if ($('archivo')) this.pintarArchivo();
+      if (this.pantalla === 'p-biblioteca') this.pintarBiblioteca();
+      if (this.pantalla === 'p-desafio' && this._bd) this.pintarAccionesDesafio(this._bd.n);
       this.pintarPracticas();
       this.pintarPerfil();
       this.pintarMagoPase();
@@ -2575,7 +2772,7 @@
         }
         if (!ps.gusta && Estado.rachaVigente(this.hoy) >= 3 && this.puedeVender('gusta')) {
           ps.gusta = true; this.vendio('gusta');
-          this.modal(`<h3>¡${Estado.rachaVigente(this.hoy)} DÍAS SEGUIDOS!</h3><div class="modal-silabo" data-pose="happy" data-paleta="${CONFIG.trajeTemporada || 'turquesa'}"></div><p>Word Wizard lo hace una sola persona. Si te gusta, con el <b>Pase de Mago</b> la ayudás a seguir y te llevás práctica sin límite.</p>`, [
+          this.modal(`<h3>¡${Estado.rachaVigente(this.hoy)} DÍAS SEGUIDOS!</h3><div class="modal-silabo" data-pose="happy" data-paleta="${CONFIG.trajeTemporada || 'turquesa'}"></div><p>Word Wizard lo hace una sola persona. Si te gusta, con el <b>Pase de Mago</b> la ayudás a seguir y te llevás la Biblioteca entera.</p>`, [
             { texto: 'Ahora no', clase: 'btn-secundario', accion: () => this.ahoraNo('gusta') },
             { texto: 'Ver el Pase', clase: 'btn-primario', accion: () => this.avisoPase() },
           ]);
@@ -2602,7 +2799,7 @@
       if (ps.visto && (this.playBilling || this.pagoWebDisponible())) {
         ps.visto = false; ps.cancelAviso = null; Estado.guardar();
         this.repintarPase();
-        this.modal(`<h3>TU PASE TERMINÓ</h3><div class="modal-silabo"></div><p>Gracias por estos meses: <b>tus trajes y tu progreso siguen siendo tuyos.</b></p><p>Vuelven las ${CONFIG.practicasGratis} prácticas por día.</p>`, [
+        this.modal(`<h3>TU PASE TERMINÓ</h3><div class="modal-silabo"></div><p>Gracias por estos meses: <b>tus trajes y tu progreso siguen siendo tuyos.</b></p><p>${esc(T('Siguen gratis el desafío del día, el Gran Ceibo y una partida libre por día.'))}</p>`, [
           { texto: 'Entendido', clase: 'btn-secundario' },
           { texto: 'Volver al Pase', clase: 'btn-primario', accion: () => this.avisoPase() },
         ]);
@@ -2639,14 +2836,13 @@
       Audio.logro(); this.confeti(80);
       const item = (t, b, acc) => `<button class="pase-bienv" data-acc="${acc}">${t}<em>${b}</em></button>`;
       this.modal(`<h3>¡YA TENÉS EL PASE DE MAGO!</h3><div class="modal-silabo" data-pose="happy" data-paleta="${k || 'turquesa'}"></div><p>Gracias por darme una mano. Mirá lo que se abrió:</p>
-        <div class="pase-bienv-grilla">${item('Práctica sin límite', 'Practicar ▸', 'practica')}${item('Todo el archivo', 'Ver días ▸', 'archivo')}${v ? item(`Traje ${esc(v.nombre)}`, 'Ponérmelo ✓', 'traje') : ''}${item('Tu sello del Pase', 'En tu mago ★', 'sello')}</div>`, [{ texto: '¡Vamos!', clase: 'btn-primario' }]);
+        <div class="pase-bienv-grilla">${item(T('La Biblioteca entera'), T('Ver desafíos ▸'), 'biblioteca')}${item(T('Partida libre sin límite'), T('Jugar ▸'), 'practica')}${v ? item(`Traje ${esc(v.nombre)}`, 'Ponérmelo ✓', 'traje') : ''}${item('Tu sello del Pase', 'En tu mago ★', 'sello')}</div>`, [{ texto: '¡Vamos!', clase: 'btn-primario' }]);
       $('modal-caja').querySelectorAll('.pase-bienv').forEach((b) => b.addEventListener('click', () => {
         const a = b.dataset.acc;
         if (a === 'traje') { this.ponerTraje(k); b.querySelector('em').textContent = 'Puesto ✓'; return; }
         if (a === 'sello') { Audio.click(); return; }
         $('modal').classList.add('oculto'); Audio.click();
-        this.mostrar('p-practica');
-        if (a === 'archivo') setTimeout(() => { const ar = $('archivo'); if (ar) ar.scrollIntoView({ behavior: 'smooth' }); }, 300);
+        if (a === 'practica') this.mostrar('p-practica'); else this.verBiblioteca();
       }));
     },
     ponerTraje(k) {
@@ -2717,11 +2913,11 @@
      */
     incluyePase() {
       const ficha = (ic, t) => `<div><i class="ic" data-ic="${ic}"></i><span>${esc(T(t))}</span></div>`;
-      return `<div class="pase-inc pase-inc-todo">${ficha('corazon', 'Vidas sin límite en el Gran Ceibo')}${ficha('calendario', CONFIG.llaves.activas ? 'Todo el archivo, sin llaves' : 'Todo el archivo de desafíos')}${ficha('vela', 'Práctica sin límite')}${ficha('pista', 'Poderes libres en la Práctica')}${ficha('libro', 'Los capítulos de Aventura')}${ficha('estrella', 'El traje especial de cada temporada')}${window.WWAnuncios && WWAnuncios.disponible() ? ficha('escudo', 'Sin anuncios') : ''}${ficha('medalla', 'Tu sello en el mago')}</div>`;
+      return `<div class="pase-inc pase-inc-todo">${ficha('corazon', 'Vidas sin límite en el Gran Ceibo')}${ficha('calendario', 'La Biblioteca entera: todos los desafíos')}${ficha('vela', 'Partida libre sin límite')}${ficha('pista', 'Poderes libres en la partida libre')}${ficha('libro', 'Los capítulos de Aventura')}${ficha('estrella', 'El traje especial de cada temporada')}${window.WWAnuncios && WWAnuncios.disponible() ? ficha('escudo', 'Sin anuncios') : ''}${ficha('medalla', 'Tu sello en el mago')}</div>`;
     },
     avisoPase() {
       const incluye = this.incluyePase();
-      const gratis = `<p class="pase-nota">${esc(T('Gratis para siempre: el desafío del día, el Gran Ceibo y {n} prácticas por día.', { n: CONFIG.practicasGratis }))}</p>`;
+      const gratis = `<p class="pase-nota">${esc(T('Gratis para siempre: el desafío del día, el Gran Ceibo y una partida libre por día.'))}</p>`;
       const cabeza = `<h3>PASE DE MAGO</h3><div class="modal-silabo" data-pose="happy" data-paleta="${CONFIG.trajeTemporada}"></div>`;
       if (this.tienePase()) return this.gestionPase();
       const frase = `<p data-no-t>${T('Con el <b>Pase de Mago</b> jugás todo lo que quieras. Y me ayudás a seguir creciendo.')}</p>`;
@@ -3016,15 +3212,33 @@
       ]);
     },
 
-    /** Prácticas jugadas hoy (las gratis son CONFIG.practicasGratis; con el Pase no hay límite). */
+    // ------------------------------------------------ la partida libre (antes, la Práctica)
+    /** Las partidas libres de hoy: {fecha, n (jugadas), videos (las que se ganaron con un video)}. */
     practicasHoy() {
       const p = Estado.perfil;
       if (!p.practicasHoy || p.practicasHoy.fecha !== this.hoy) p.practicasHoy = { fecha: this.hoy, n: 0 };
       return p.practicasHoy;
     },
+    /** Las gratis por día: mientras no haya videos, CONFIG.biblioteca.libreGratisDia; con videos, libreConVideos. */
+    limitePracticas() { return this.esTester() ? CONFIG.practicasTester : this.videosHay() ? CONFIG.biblioteca.libreConVideos : CONFIG.biblioteca.libreGratisDia; },
+    libresQuedan() { if (!Estado.perfil) return 0; if (this.tienePase()) return Infinity; const h = this.practicasHoy(); return Math.max(0, this.limitePracticas() + (h.videos || 0) - h.n); },
+    practicasQuedan() { return this.libresQuedan(); },
+    /** Desde la Biblioteca: con partidas, a elegir el largo; sin ellas, un video (si hay) o el Pase. */
+    abrirLibre() {
+      if (this.libresQuedan() > 0) return this.mostrar('p-practica');
+      if (this.videosHay()) return this.videoLibre(() => this.mostrar('p-practica'));
+      this.avisoPracticas();
+    },
+    /** Un video = una partida libre (si el video no carga, se da igual). */
+    videoLibre(despues) {
+      const A = window.WWAnuncios; if (!A || !A.disponible()) return;
+      Promise.resolve().then(() => A.conPremio('libre')).catch(() => ({ falla: true })).then((r) => {
+        if (!r || !(r.premio || r.falla)) { this.toast(`${WWIconos.html('video')}<div>${esc(T('El video se cortó antes del final. Cuando quieras, probamos de nuevo.'))}</div>`); return; }
+        const h = this.practicasHoy(); h.videos = (h.videos || 0) + 1; Estado.guardar();
+        if (despues) despues();
+      });
+    },
     esTester() { try { return localStorage.getItem('ww.tester') === '1'; } catch (e) { return false; } },
-    limitePracticas() { return this.esTester() ? CONFIG.practicasTester : CONFIG.practicasGratis; },
-    practicasQuedan() { return this.tienePase() ? Infinity : Math.max(0, this.limitePracticas() - this.practicasHoy().n); },
     /**
      * Práctica A (lab/practica-archivo.html): el récord de cada largo con el reloj elegido, y el ¡A JUGAR! lo recuerda.
      * Cada texto va en su propio span (el traductor trabaja por nodo de texto).
@@ -3043,7 +3257,7 @@
     /** Lo que cuesta cada poder en la práctica (la misma regla que costoPractica, con una práctica nueva). */
     pintarPoderesPractica() {
       const el = $('practica-poderes'); if (!el || !Estado.perfil) return;
-      if (this.tienePase()) { el.innerHTML = `<span class="nota"><i class="sello-pase"></i> <span>${esc(T('Con tu Pase, los poderes en la práctica son libres.'))}</span></span>`; return; }
+      if (this.tienePase()) { el.innerHTML = `<span class="nota"><i class="sello-pase"></i> <span>${esc(T('Con tu Pase, en la partida libre los poderes no cuestan nada.'))}</span></span>`; return; }
       const p = Estado.perfil, pp = (k, ic, nombre, extra) => {
         const inv = p.inventario[k] || 0;
         const val = extra ? `<em class="gratis">${esc(extra)}</em>` : inv > 0 ? `<em>x${inv}</em>` : `<em>${WWIconos.html('moneda')}${this.precioPractica(k)}</em>`;
@@ -3058,23 +3272,25 @@
     },
     pintarPracticas() {
       this.pintarRecordsPractica(); this.pintarPoderesPractica();
-      const q = this.practicasQuedan(), el = $('practica-quedan');
+      const q = this.libresQuedan(), el = $('practica-quedan');
       if (!el) return;
       el.classList.toggle('agotadas', q === 0);
-      el.innerHTML = (q === Infinity ? '<i class="sello-pase"></i> Práctica sin límite con tu Pase de Mago'
-        : q === 0 ? 'Ya jugaste las prácticas de hoy. Mañana hay más.'
-        : q === 1 ? 'Te queda 1 práctica hoy' : `Te quedan ${q} prácticas hoy`)
-        + (q === Infinity ? '' : '<button class="chip-pase" type="button"><i class="sello-pase"></i>∞ con el Pase de Mago</button>');
+      const txt = q === Infinity ? T('Partida libre sin límite con tu Pase de Mago') : q === 0 ? T(this.videosHay() ? 'Ya jugaste la de hoy. Con un video, otra.' : 'Ya jugaste la de hoy. Mañana hay otra.')
+        : T(q === 1 ? 'Te queda 1 partida libre hoy' : 'Te quedan {n} partidas libres hoy', { n: q });
+      el.innerHTML = (q === Infinity ? '<i class="sello-pase"></i> ' : '') + `<span>${esc(txt)}</span>`
+        + (q === Infinity || !(this.playBilling || this.pagoWebDisponible()) ? '' : `<button class="chip-pase" type="button"><i class="sello-pase"></i><span>${esc(T('∞ con el Pase de Mago'))}</span></button>`);
       const ch = el.querySelector('.chip-pase');
       if (ch) ch.onclick = () => { Audio.click(); this.avisoPase(); };
-      $('practica-retar').classList.toggle('oculto', !this.retoDisponible() || q === 0);
     },
-    /** Sin prácticas: el desafío del día, el archivo y la Torre siguen; el Pase da práctica sin límite. */
+    /** Sin partidas libres: lo que sigue gratis y el Pase (o, con videos, un video = una partida). */
     avisoPracticas() {
-      this.modal(`<h3>¡QUÉ RACHA!</h3><div class="modal-silabo" data-pose="happy"></div><p>Ya jugaste tus <b>${this.limitePracticas()} prácticas</b> de hoy. Mañana hay más.</p><p>Mientras tanto: el <b>desafío del día</b>, el archivo y el <b>Gran Ceibo</b>. Con el <b>Pase de Mago</b> seguimos todo lo que quieras.</p>`, [
-        { texto: 'Mañana sigo', clase: 'btn-secundario' },
-        { texto: 'Ver el Pase', clase: 'btn-primario', accion: () => this.avisoPase() },
-      ]);
+      const vende = this.playBilling || this.pagoWebDisponible(), video = this.videosHay();
+      const lim = this.limitePracticas();
+      this.modal(`<h3>${esc(T('¡QUÉ RACHA!'))}</h3><div class="modal-silabo" data-pose="happy"></div><p>${esc(T(lim === 1 ? 'Ya jugaste tu partida libre de hoy. Mañana hay otra.' : 'Ya jugaste tus partidas libres de hoy. Mañana hay más.'))}</p><p data-no-t>${esc(T('Mientras tanto siguen el desafío del día y el Gran Ceibo.'))}${vende ? ' ' + esc(T('Con el Pase de Mago, sin límite.')) : ''}</p>`, [
+        { texto: T('Mañana sigo'), clase: 'btn-secundario' },
+        video ? { texto: T('Ver un video: una partida'), clase: vende ? 'btn-secundario' : 'btn-primario', accion: () => this.videoLibre(() => this.mostrar('p-practica')) } : null,
+        vende ? { texto: T('Ver el Pase'), clase: 'btn-primario', accion: () => this.avisoPase() } : null,
+      ].filter(Boolean));
     },
 
     /** Lo que la Torre ya dio hoy en monedas (el tope es CONFIG.topeTorre). */
@@ -3255,6 +3471,8 @@
     renderTienda() {
       const p = Estado.perfil, cont = $('tienda');
       if (!cont) return;
+      document.querySelectorAll('#modal-caja [data-tt]').forEach((b) => b.classList.toggle('on', b.dataset.tt === (this._tiendaTab || 'comprar')));
+      if (this._tiendaTab === 'tuyo') return this.renderLoTuyo(cont);
       const items = [
         { k: 'pista', icono: WWIconos.html('pista'), nombre: 'Pista', desc: 'Muestra el principio de una palabra' },
         { k: 'tiempo', icono: WWIconos.html('arena'), nombre: 'Reloj de arena', desc: '+20 segundos' },
@@ -3329,7 +3547,7 @@
         cont.appendChild(d);
       }
       const pase = document.createElement('button'); pase.className = 'tienda-pase';
-      pase.innerHTML = `<b>Pase de Mago</b><small>${esc(T('Vidas sin límite, todo el archivo, práctica y poderes libres, sin anuncios y el traje de cada temporada'))}</small><em>${this.tienePase() ? 'activo ✓' : 'ver'}</em>`;
+      pase.innerHTML = `<b>Pase de Mago</b><small>${esc(T(window.WWAnuncios && WWAnuncios.disponible() ? 'Vidas sin límite, la Biblioteca entera, partida libre y poderes libres, sin anuncios y el traje de cada temporada' : 'Vidas sin límite, la Biblioteca entera, partida libre y poderes libres y el traje de cada temporada'))}</small><em>${this.tienePase() ? 'activo ✓' : 'ver'}</em>`;
       pase.addEventListener('click', () => { Audio.click(); this.avisoPase(); });
       cont.insertBefore(pase, cont.firstChild);
     },
@@ -3452,12 +3670,18 @@
           if (p.nombreAuto) setTimeout(() => this.pedirNombre(envio), 1400);
         }
       } else if (pa.modo === 'archivo') {
-        xp = Math.round(pa.puntos * 0.75);
-        monedas = Math.floor(pa.encontradas.length / 3);
-        p.archivo = p.archivo || {};
-        const previo = p.archivo[pa.numero];
-        if (!previo || pa.puntos > previo.puntos) p.archivo[pa.numero] = { puntos: pa.puntos, pct: Math.round(pct * 10) / 10, rango: rango.nombre, fecha: this.hoy };
-        this.mision('practica', 1);
+        // Biblioteca (v2.71): solo la primera vez cuenta (XP, monedas, misión y el ranking "Después"); repetir es por gusto
+        // sin ninguna palabra (abrir y terminar enseguida) no gasta la primera vez: queda para jugarlo de verdad
+        const yaJugado = this.biblioJugado(pa.numero);
+        pa.primera = !yaJugado;
+        if (pa.primera && pa.encontradas.length > 0) {
+          xp = Math.round(pa.puntos * 0.75);
+          monedas = Math.floor(pa.encontradas.length / 3);
+          p.archivo = p.archivo || {};
+          p.archivo[this.biblioClave(pa.numero)] = { puntos: pa.puntos, pct: Math.round(pct * 10) / 10, rango: rango.nombre, fecha: this.hoy, palabra: pa.base, encontradas: pa.encontradas.slice(0, 300), mejor: pa.mejorPalabra || '' };
+          this.mision('practica', 1);
+          if (Ranking.activo()) Ranking.enviarBiblioteca({ clave: this.claveNube(), nombre: p.nombre, numero: pa.numero, puntos: pa.puntos, palabras: pa.encontradas.length });
+        }
       } else {
         xp = Math.round(pa.puntos * 0.5);
         // lo que reveló el ojo no da monedas en la práctica (lab/practica-archivo.html: el ojo gratis regalaba monedas)
@@ -3480,13 +3704,19 @@
       if (nuevos.length) Estado.sumarMonedas(5 * nuevos.length);
       Estado.guardar();
 
-      this.resultadoActual = { modo: pa.modo, opts: pa.opts, base: pa.base, numero: pa.numero, puntos: pa.puntos, encontradas: pa.encontradas, nucleo: pa.nucleo, nEnc: pa.nEnc, extras: pa.extras, total: pa.total, totalPuntos: pa.totalPuntos, pct, rango, xp, monedas, nivel, nuevos, mejorPalabra: pa.mejorPalabra, combo: pa.mejorCombo, derivables: pa.derivables, motivo, conPoderes: !!pa.conPoderes, record, llave };
+      this.resultadoActual = { modo: pa.modo, opts: pa.opts, base: pa.base, numero: pa.numero, puntos: pa.puntos, encontradas: pa.encontradas, nucleo: pa.nucleo, nEnc: pa.nEnc, extras: pa.extras, total: pa.total, totalPuntos: pa.totalPuntos, pct, rango, xp, monedas, nivel, nuevos, mejorPalabra: pa.mejorPalabra, combo: pa.mejorCombo, derivables: pa.derivables, motivo, conPoderes: !!pa.conPoderes, record, llave, primera: pa.modo === 'archivo' ? !!pa.primera : undefined };
       this.mostrarResultado(this.resultadoActual);
     },
 
     /** Práctica A: la cinta del récord ("¡Récord nuevo en 8 letras!"); la primera marca de un largo, más tranqui. */
     pintarRecordResultado(r) {
       const el = $('res-record'); if (!el) return;
+      // Biblioteca: un desafío repetido no cuenta (se dice una vez, sin retar)
+      if (r.modo === 'archivo' && r.primera === false) {
+        el.classList.remove('oculto'); el.classList.add('primera');
+        el.innerHTML = `<b>${esc(T('Ya lo habías jugado'))}</b><small><span>${esc(T('Repetirlo no cuenta: vale la primera vez.'))}</span></small>`;
+        return;
+      }
       const rec = r.modo === 'practica' && r.record;
       el.classList.toggle('oculto', !rec);
       el.classList.toggle('primera', !!(rec && !rec.antes));
@@ -3530,7 +3760,7 @@
       const p = Estado.perfil;
       this.prepararTarjeta(r);
       const esArcade = r.modo === 'arcade';
-      $('res-titulo').textContent = esArcade ? (r.esRecord ? '¡NUEVO RÉCORD!' : 'FIN DE LA SUBIDA') : r.modo === 'reto' ? T('TU MARCA') : r.motivo === 'completo' ? '¡TODAS!' : r.modo === 'diario' ? `DESAFÍO #${r.numero}` : r.modo === 'archivo' ? `ARCHIVO #${r.numero}` : 'PRÁCTICA';
+      $('res-titulo').textContent = esArcade ? (r.esRecord ? '¡NUEVO RÉCORD!' : 'FIN DE LA SUBIDA') : r.modo === 'reto' ? T('TU MARCA') : r.motivo === 'completo' ? '¡TODAS!' : r.modo === 'diario' ? `DESAFÍO #${r.numero}` : r.modo === 'archivo' ? T('DESAFÍO #{n}', { n: r.numero }) : T('PARTIDA LIBRE');
       if (esArcade) $('res-rango-icono').innerHTML = WWIconos.html('torre'); else $('res-rango-icono').textContent = r.rango.icono;
       { const mr = this.magos.resultado, bien = r.motivo === 'completo' || r.esRecord || (esArcade ? r.piso >= 3 : (r.pct || 0) >= 35);
         mr.setPaleta(p.sombrero); mr.setNivel(p.nivel);
@@ -3556,7 +3786,7 @@
       $('btn-compartir').classList.toggle('oculto', r.modo === 'practica' || r.modo === 'archivo' || r.modo === 'reto');
       this.pintarBotonRetar(r);
       $('btn-otra').classList.toggle('oculto', r.modo === 'reto');
-      $('btn-otra').innerHTML = esArcade ? WWIconos.html('repetir') + ' Otra subida' : r.modo === 'practica' ? WWIconos.html('repetir') + ' Otra palabra' : r.modo === 'archivo' ? WWIconos.html('calendario') + ' Otro del archivo' : WWIconos.html('calendario') + ' Mañana hay más';
+      $('btn-otra').innerHTML = esArcade ? WWIconos.html('repetir') + ' Otra subida' : r.modo === 'practica' ? WWIconos.html('repetir') + ' Otra palabra' : r.modo === 'archivo' ? WWIconos.html('trofeo') + ' ' + esc(T('Ver su ranking')) : WWIconos.html('calendario') + ' Mañana hay más';
       $('btn-otra').disabled = r.modo === 'diario';
       this.renderResPalabras(r);
       $('res-palabras').classList.add('oculto');
@@ -3651,7 +3881,7 @@
      */
     invitarPractica(intentos) {
       const p = Estado.perfil;
-      if (!p || this.pantalla !== 'p-resultado' || (p.practica && p.practica.partidas > 0)) return;
+      if (!p || this.pantalla !== 'p-resultado' || (p.practica && p.practica.partidas > 0) || (p.archivo && Object.keys(p.archivo).length)) return;
       const inv = (p.vistos && p.vistos.invitaPractica) || { n: 0, dia: '' };
       if (inv.n >= 3 || inv.dia === this.hoy) return;
       if (!$('modal').classList.contains('oculto') || this._recPendiente) {   // primero el recordatorio, si está esperando
@@ -3660,9 +3890,9 @@
       }
       p.vistos = Object.assign({}, p.vistos, { invitaPractica: { n: inv.n + 1, dia: this.hoy } }); Estado.guardar();
       this.modal(`<h3>${T('¿SEGUIMOS UN RATO?')}</h3><div class="modal-silabo" data-pose="happy"></div>
-        <p>${T('El desafío es uno por día, pero en la Práctica seguís jugando: elegís el largo y jugás contra el reloj o sin fin, a tu ritmo.')}</p>`, [
+        <p>${T('El desafío es uno por día, pero en la Biblioteca están todos los de antes, cada uno con su ranking, y la partida libre: elegís el largo y jugás a tu ritmo.')}</p>`, [
         { texto: 'Ahora no', clase: 'btn-secundario' },
-        { texto: 'A practicar', clase: 'btn-primario', accion: () => this.nuevaPartida('practica', { largo: 7, reloj: false }) },
+        { texto: T('Ver la Biblioteca'), clase: 'btn-primario', accion: () => this.verBiblioteca() },
       ]);
     },
 
@@ -3799,7 +4029,7 @@
       let txt = null, sub = null;
       if (this.retoDisponible() && !(r.opts && (r.opts.tutorial || r.opts.guia))) {
         if (r.modo === 'reto') txt = r.opts.reto ? null : 'Retar con esta marca';
-        else if (r.modo === 'diario' || (r.modo === 'practica' && r.opts.reloj && r.conPoderes)) { txt = 'Retá a un amigo'; sub = 'con otra palabra'; }
+        else if (r.modo === 'diario' || (r.modo === 'practica' && (!r.opts.reloj || r.conPoderes))) { txt = 'Retá a un amigo'; sub = 'con otra palabra'; }
         else if ((r.modo === 'practica' && r.opts.reloj) || r.modo === 'archivo') txt = 'Retá a un amigo';
       }
       b.classList.toggle('oculto', !txt);
@@ -3813,7 +4043,7 @@
       const r = this.resultadoActual;
       if (!r) return;
       if (r.modo === 'reto' && this._marca && this._marca.base === r.base) return this.abrirRetar({ entrada: 'resultado', pest: 'link', marca: this._marca });
-      if (r.modo === 'diario' || r.conPoderes) return this.abrirRetar({ entrada: r.modo === 'diario' ? 'diario' : 'resultado', pest: 'amigos', aviso: r.modo === 'diario', largo: Math.min(9, Math.max(7, r.base.length)) });
+      if (r.modo === 'diario' || r.conPoderes || (r.modo === 'practica' && !r.opts.reloj)) return this.abrirRetar({ entrada: r.modo === 'diario' ? 'diario' : 'resultado', pest: 'amigos', aviso: r.modo === 'diario', largo: Math.min(9, Math.max(7, r.base.length)) });
       this._marca = this.marcaDe(r, r.modo === 'archivo' ? 'archivo' : 'practica');
       this.abrirRetar({ entrada: 'resultado', pest: 'link', marca: this._marca });
     },
@@ -5598,8 +5828,8 @@
         { t: '¡HOLA! SOY SILABO', h: `<div class="tut-mago tut-saluda">${window.Silabo.mago(window.Silabo.OFICIAL)}</div><p>Soy el mago de las palabras. Te doy las letras de una palabra y vos armás todas las que puedas.</p>` },
         { t: 'ARMÁ PALABRAS', h: `${fichas(LOCAL.base)}<div class="tut-flecha">↓</div><div class="tut-arma">${LOCAL.arma.split('').map((l, i) => `<span style="--i:${i}">${l}</span>`).join('')}<em style="--i:4">✓</em></div><p>Tocá las letras y mandá con <b>Enviar</b>. Mínimo 3 letras, cada una las veces que aparece. ${LOCAL.ejemplos.map((w) => `<b data-no-t>${w}</b>`).join(', ')}… <span data-no-t>${LOCAL.y}</span> <b data-no-t>${LOCAL.base.toLowerCase()}</b>.</p>` },
         { t: 'MÁS LARGAS, MÁS PUNTOS', h: `<div class="tut-puntos"><span><b>3</b> letras <i>1</i></span><span><b>5</b> letras <i>4</i></span><span><b>7</b> letras <i>10</i></span><span class="oro">la palabra entera <i>+15</i></span></div><p>Si acertás seguido armás <b>combo</b>: desde la tercera, cada palabra vale más, hasta ×2.</p>` },
-        { t: 'TRES FORMAS DE JUGAR', h: `<div class="tut-filas">${fila('calendario', 'Desafío diario', 'La misma palabra para todos, 3 minutos, una vez por día.')}${fila('arbol', T('El Gran Ceibo'), T('Subí nivel por nivel un árbol sin techo, vencé jefes y juntá monedas.'))}${fila('vela', 'Práctica', '3 minutos contra el reloj o sin fin, para mejorar.')}</div>` },
-        { t: 'PODERES Y PISTAS', h: `<div class="tut-filas">${fila('pista', 'Pista', 'Te muestra cómo empieza una palabra que falta.')}${fila('arena', 'Reloj de arena', 'Suma 20 segundos.')}${fila('ojo', 'Ojo arcano', 'Revela una palabra entera (vale la mitad).')}${fila('escudo', 'Escudo', 'Un error no te corta el combo.')}</div><p>Están abajo de las letras. En el Gran Ceibo se pagan con monedas; en la Práctica, la primera pista es gratis. En el desafío del día no hay: es parejo para todos.</p>` },
+        { t: 'TRES FORMAS DE JUGAR', h: `<div class="tut-filas">${fila('calendario', 'Desafío diario', 'La misma palabra para todos, 3 minutos, una vez por día.')}${fila('arbol', T('El Gran Ceibo'), T('Subí nivel por nivel un árbol sin techo, vencé jefes y juntá monedas.'))}${fila('libro', T('Biblioteca'), T('Los desafíos de antes, con su ranking, y la partida libre.'))}</div>` },
+        { t: 'PODERES Y PISTAS', h: `<div class="tut-filas">${fila('pista', 'Pista', 'Te muestra cómo empieza una palabra que falta.')}${fila('arena', 'Reloj de arena', 'Suma 20 segundos.')}${fila('ojo', 'Ojo arcano', 'Revela una palabra entera (vale la mitad).')}${fila('escudo', 'Escudo', 'Un error no te corta el combo.')}</div><p>${T('Están abajo de las letras. En el Gran Ceibo se pagan con monedas; en la partida libre, la primera pista es gratis. En los desafíos no hay: son parejos para todos.')}</p>` },
         { t: 'UN RATITO CADA DÍA', h: `<div class="tut-filas">${fila('llama', 'Racha', 'Cada día que jugás el desafío, crece.')}${fila('vela', 'Vela de racha', 'Si un día no podés, te cuida la racha.')}${fila('estrella', 'Misiones', 'Tres por día, con monedas de premio.')}</div><button class="link-reglas" id="tut-reglas">Ver las reglas completas</button>` },
       ];
       const n = pasos.length;
@@ -6184,7 +6414,7 @@
       const que = {
         diario: ['Ahora va el desafío de hoy: la misma palabra para todos, 3 minutos, una vez por día.', 'Jugar el desafío'],
         arcade: sig.opts && sig.opts.arbol ? [T('Ahora, el Gran Ceibo: cada nivel pide un puntaje y tenés 3 vidas.'), T('Subir al Gran Ceibo')] : ['Ahora, la Torre: cada piso pide un puntaje y tenés 3 vidas.', 'Subir a la Torre'],
-        practica: ['Ahora, a practicar: 3 minutos contra el reloj o sin fin, a tu ritmo.', 'A practicar'],
+        practica: [T('Ahora, la partida libre: elegís el largo y jugás a tu ritmo.'), T('Jugar')],
       }[sig.modo] || ['¡A jugar!', 'Seguir'];
       this.modal(`<h3>¡YA SABÉS JUGAR!</h3><div class="modal-silabo" data-pose="happy"></div>
         <p>${T('Encontraste {n} palabras, con la entera. Eso es todo el juego.', { n: pa ? pa.encontradas.length : 0 })}</p><p>${que[0]}</p>`, [
@@ -6198,7 +6428,7 @@
       const marcar = (k) => { p.vistos = Object.assign({}, p.vistos, { [k]: true }); Estado.guardar(); };
       if (pa.modo === 'practica' && !v.consejoPractica && !(p.practica.partidas > 0)) {
         marcar('consejoPractica');
-        this.globo('Acá no hay reloj y las pistas son gratis');
+        this.globo(T('A tu ritmo: la primera pista es gratis'));
       } else if (pa.modo === 'arcade' && !pa.jefe && !v.consejoTorre && !(p.arcade.partidas > 0) && !(window.WWArbol && WWArbol.nivelMax(p) > 0)) {
         marcar('consejoTorre');
         this.globo(T(pa.arcade.arbol ? 'Cada nivel pide un puntaje: llegá a {n}. Si no llegás, gastás una vida' : 'Cada piso pide un puntaje: llegá a {n}. Si no llegás, perdés una vida', { n: pa.objetivo }));
@@ -6748,7 +6978,7 @@
       const A = window.WWAnuncios, video = !!(A && A.disponible()), p = Estado.perfil;
       // mientras vuelve la vida, algo para jugar: el desafío de hoy si falta, si no una práctica (sin culpa, sin apuro)
       const mientras = !(p.diarios && p.diarios[K(this.hoy)]) ? [T('Mientras tanto: el desafío de hoy'), () => this.jugarDiario()]
-        : this.practicasQuedan() > 0 ? [T('Mientras tanto: una práctica'), () => this.mostrar('p-practica')] : null;
+        : this.libresQuedan() > 0 ? [T('Mientras tanto: una partida libre'), () => this.mostrar('p-practica')] : null;
       this.modal(`<h3>${esc(T('SIN VIDAS POR AHORA'))}</h3><div class="modal-silabo" data-pose="sad"></div>${antes || ''}
         <div class="ar-vidas-modal">${WWIconos.html('corazonVacio').repeat(WWArbol.CONFIG.vidas.max)}</div>
         <p>${esc(T('Las vidas vuelven solas, una cada 30 minutos. El nivel {n} te espera.', { n }))}</p>
@@ -6946,10 +7176,14 @@
         <p class="estrellas-meta">${esc(info.est >= 3 ? T('Tres estrellas: encontraste {n} palabras o más', { n: this.cortesEstrellas(pa)[1] }) : T(info.est === 2 ? 'La próxima vez, con {n} palabras llegás a la tercera estrella' : 'La próxima vez, con {n} palabras llegás a la segunda estrella', { n: this.cortesEstrellas(pa)[info.est === 2 ? 1 : 0] }))}</p>`;
       this.modal(`<h3 class="ar-resumen">${esc(titulo)}</h3><div class="modal-silabo" data-pose="happy"></div>${estHtml}<ul class="resumen-piso">${filas}</ul>
         <button class="btn-link-cuenta" id="piso-ver">${esc(T('Ver las palabras del nivel'))}</button>
-        <div id="piso-palabras" class="res-palabras piso-palabras oculto">${this.htmlPalabras({ base: pa.base, encontradas: pa.encontradas, nucleo: pa.nucleo })}</div>`, [
+        <div id="piso-palabras" class="res-palabras piso-palabras oculto">${this.htmlPalabras({ base: pa.base, encontradas: pa.encontradas, nucleo: pa.nucleo })}</div>
+        ${this.retoDisponible() ? `<button class="btn-link-cuenta ar-retar" id="ar-retar">${WWIconos.html('amigos')} <span>${esc(T('Retá a un amigo con otra palabra'))}</span></button>` : ''}`, [
         { texto: T('Volver al mapa'), clase: 'btn-secundario', id: 'ar-mapa', accion: () => this.despuesNivel(info, false) },
         { texto: T('Seguir al nivel {n}', { n: info.sig }), clase: 'btn-primario', id: 'ar-seguir', accion: () => this.despuesNivel(info, true) },
       ]);
+      // v2.71: retar desde el árbol, con una palabra nueva (las del nivel son del camino de todos): primero el mapa con sus carteles
+      const br = $('ar-retar');
+      if (br) br.addEventListener('click', () => { Audio.click(); info.retar = true; this.despuesNivel(info, false); });
       $('piso-ver').addEventListener('click', () => {
         Audio.click(); const l = $('piso-palabras'); l.classList.toggle('oculto');
         $('piso-ver').textContent = l.classList.contains('oculto') ? T('Ver las palabras del nivel') : T('Ocultar las palabras');
@@ -7006,7 +7240,8 @@
       const logros = () => { const l = info.logros; info.logros = null; this.anunciarLogros(l); };
       anuncio.then(() => {
         if (seguir) return this.verCarteles(carteles, () => { logros(); this.jugarNivel(info.sig); });
-        this.verArbol({ de: info.subio ? info.n : 0, carteles: carteles.concat([{ logros }]) });
+        const retar = info.retar ? [{ logros: () => setTimeout(() => { if (this.pantalla === 'p-arbol') this.abrirRetar({ entrada: 'arbol', pest: 'amigos', largo: 7 }); }, 400) }] : [];
+        this.verArbol({ de: info.subio ? info.n : 0, carteles: carteles.concat([{ logros }], retar) });
       });
     },
     /** Se perdió un nivel (no llegó al objetivo): gasta una vida (con el Pase, no) y nunca baja de nivel. */
@@ -7062,8 +7297,9 @@
       const a = this.arbol();
       // un mago nuevo no la ve: se marca 'nuevo' (no true), así no aparece si después se junta con otro dispositivo, salvo
       // que ese otro muestre que jugaba de antes (un jugador viejo que entra en otro celular: Estado.fusionar la vuelve a abrir)
-      if (!this.raizArbol().deAntes) { p.vistos = Object.assign({}, p.vistos, { nov3: 'nuevo', nov270: true }); Estado.guardar(); return false; }
-      const marcar = () => { p.vistos = Object.assign({}, p.vistos, { nov3: true, nov270: true, nov244: true, nov255: true, arbolIntro: true }); Estado.guardar(); };
+      if (!this.raizArbol().deAntes) { p.vistos = Object.assign({}, p.vistos, { nov3: 'nuevo', nov270: true, nov271: true }); Estado.guardar(); return false; }
+      // v2.71: el tercer paso cuenta la Biblioteca y los retos, así que también marca esa novedad (y las de amigos y retos)
+      const marcar = () => { p.vistos = Object.assign({}, p.vistos, { nov3: true, nov270: true, nov244: true, nov255: true, nov263: true, nov264: true, nov271: true, arbolIntro: true }); Estado.guardar(); };
       const pase = this.tienePase();
       const pasos = [
         { t: T('¡LA TORRE AHORA ES EL GRAN CEIBO!'), h: `<div class="ar-modal-fig">${WWIconos.svg('arbol')}</div>
@@ -7072,11 +7308,9 @@
         { t: T('TOCÁ TODO'), h: `<div class="modal-silabo" data-pose="cast"></div>
           <p data-no-t>${T('En el árbol <b>todo se toca</b>: el búho, los nidos, el farol, la casita, las nubes… y Silabo.')}</p>
           <p data-no-t>${T('Los capítulos de Aventura ahora están en las <b>ramas especiales</b> del árbol.')}</p>` },
-        CONFIG.llaves.activas ? { t: T('LLAVES Y PRÁCTICA'), h: `<div class="llaves-modal nov-iconos">${WWIconos.html('llave')}${WWIconos.html('pista')}</div>
-          <p data-no-t>${pase ? T('Con tu Pase, <b>todo el archivo</b> sigue abierto.') : T('Cada desafío del día te da una <b>llave</b>: con ella abrís uno del archivo para siempre.')}</p>
-          <p data-no-t>${pase ? T('Y en la Práctica, los poderes siguen <b>libres</b>.') : T('En la Práctica, la <b>primera pista es gratis</b> y los demás poderes cuestan la mitad. Con el Pase, libres.')}</p>` }
-        : { t: T('LA PRÁCTICA'), h: `<div class="llaves-modal nov-iconos">${WWIconos.html('pista')}</div>
-          <p data-no-t>${pase ? T('Y en la Práctica, los poderes siguen <b>libres</b>.') : T('En la Práctica, la <b>primera pista es gratis</b> y los demás poderes cuestan la mitad. Con el Pase, libres.')}</p>` },
+        { t: T('¡NUEVO: LA BIBLIOTECA!'), h: `<div class="llaves-modal nov-iconos">${WWIconos.html('libro')}${WWIconos.html('amigos')}</div>
+          <p data-no-t>${T('La Práctica y el archivo ahora son la <b>Biblioteca</b>: todos los desafíos de antes, cada uno con <b>su ranking</b>, y la <b>partida libre</b>.')}</p>
+          <p data-no-t>${T('Al terminar el desafío o un nivel del árbol, <b>retá a un amigo</b> con una palabra nueva.')}</p>` },
       ];
       const paso = (i) => {
         const s = pasos[i], ultimo = i === pasos.length - 1;

@@ -122,7 +122,10 @@
     const s = await sesion(item.clave);
     await asegurarNombre(item.clave, s, item.nombre);
     const d = item.datos;
-    const res = item.tipo === 'diario'
+    const res = item.tipo === 'biblioteca'
+      // la Biblioteca (v2.71): sin la migración 20261219120000_biblioteca.sql la función no existe (404) y se da por hecho
+      ? await rest('rpc/biblioteca_jugar', { method: 'POST', body: JSON.stringify({ p_idioma: d.idioma || 'es', p_numero: d.numero, p_puntos: d.puntos, p_palabras: d.palabras }) }, s)
+      : item.tipo === 'diario'
       ? await rest('partidas_diario', { method: 'POST', body: JSON.stringify({ fecha: d.fecha, numero: d.numero, puntos: d.puntos, palabras: d.palabras, rango: d.rango, idioma: d.idioma || 'es' }) }, s)
       : await rest('torre_arcana?on_conflict=usuario,idioma', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify({ puntaje: d.puntaje, piso: Math.min(d.piso, 20), jefes: Math.min(d.jefes || 0, 4), idioma: d.idioma || 'es' }) }, s);
     // 409 = ya estaba cargada; otros 4xx = la base la rechaza (no tiene sentido reintentar)
@@ -156,6 +159,8 @@
 
   /** r: {clave, nombre, fecha, numero, puntos, palabras, rango} */
   function enviarDiario(r) { return encolar('diario', r.clave, r.nombre, Object.assign({ idioma: idioma() }, r)); }
+  /** r: {clave, nombre, numero, puntos, palabras}: la primera vez que juega un desafío viejo desde la Biblioteca */
+  function enviarBiblioteca(r) { return encolar('biblioteca', r.clave, r.nombre, Object.assign({ idioma: idioma() }, r)); }
   /** r: {clave, nombre, puntaje, piso, jefes} — el mejor resultado de la Torre de ese mago */
   // la Torre Arcana de 20 pisos (v2.43): puntaje = lo que hizo la primera vez en cada piso (tabla torre_arcana)
   function enviarTorre(r) { return encolar('torre', r.clave, r.nombre, Object.assign({ idioma: idioma(), v: 2 }, r)); }
@@ -167,6 +172,8 @@
   }
   const topDiario = (fecha, n) => leerVista(`ranking_diario?idioma=eq.${idioma()}&fecha=eq.${fecha}&select=usuario,nombre,puntos,palabras,rango&order=puntos.desc&limit=${n || 50}`);
   const topSemanal = (lunes, n) => leerVista(`ranking_semanal?idioma=eq.${idioma()}&semana=eq.${lunes}&select=usuario,nombre,puntos,dias&order=puntos.desc&limit=${n || 50}`);
+  // la Biblioteca: "Después" de un desafío (null si no hay red o si la base todavía no tiene la vista)
+  const topBiblioteca = (numero, n) => leerVista(`ranking_biblioteca?idioma=eq.${idioma()}&numero=eq.${numero}&select=usuario,nombre,puntos,palabras&order=puntos.desc&limit=${n || 50}`);
   const topTorre = (n) => leerVista(`ranking_torre_arcana?idioma=eq.${idioma()}&select=usuario,nombre,mejor_puntaje:puntaje,mejor_piso:piso,jefes&order=puntaje.desc,piso.desc&limit=${n || 50}`);
 
   function miId(clave) { const s = leer(LS_SESIONES, {})[clave]; return s ? s.id : null; }
@@ -195,5 +202,5 @@
   const sesiones = () => leer(LS_SESIONES, {});
   /** Se olvida la sesión de ese mago en este dispositivo (salir de la cuenta) y lo que tenía en cola. */
   function olvidar(clave) { const t = sesiones(); delete t[clave]; escribir(LS_SESIONES, t); escribir(LS_COLA, leer(LS_COLA, []).filter((x) => x.clave !== clave)); }
-  window.WWRanking = { CONFIG, activo, enviarDiario, enviarTorre, topDiario, topSemanal, topTorre, miId, borrar, nombreOk, vaciarCola, sesion, sesiones, guardarSesion, olvidar, rest, auth, nombrePublico, asegurarNombre };
+  window.WWRanking = { CONFIG, activo, enviarDiario, enviarTorre, enviarBiblioteca, topDiario, topBiblioteca, topSemanal, topTorre, miId, borrar, nombreOk, vaciarCola, sesion, sesiones, guardarSesion, olvidar, rest, auth, nombrePublico, asegurarNombre };
 })();
