@@ -104,6 +104,38 @@
     P(k, rr(x, y, w, 4.2, 2.1), k.oro, 1.8) +
     F(`M${x + 1.6} ${y + 2.8} H${x + w - 1.6} V${y + 3.3} H${x + 1.6}Z`, k.oroSh);
 
+  /* ---------- piezas del Gran Ceibo (de lab/logros-ceibo.html) ---------- */
+  /** hoja que nace en (x, y), de largo l, girada a grados; con su nervio */
+  const hoja = (k, x, y, l, a, c, cs) => {
+    const w = l * .34;
+    return `<g transform="translate(${x} ${y}) rotate(${a})">` +
+      P(k, `M0 0 C${l * .3} ${-w} ${l * .72} ${-w} ${l} 0 C${l * .72} ${w} ${l * .3} ${w} 0 0Z`, c || k.pino, 1.6) +
+      F(`M${l * .12} ${w * .18} C${l * .35} ${w * .8} ${l * .7} ${w * .8} ${l * .94} ${w * .1} L${l * .12} ${w * .18}Z`, cs || k.pinoSh) +
+      P(k, `M${l * .1} 0 L${l * .8} 0`, null, 1.1) + `</g>`;
+  };
+  /** flor chica para las copas: cinco pétalos coral y centro dorado (a 44 px la grande se vuelve una mancha) */
+  const florChica = (k, cx, cy, r) =>
+    `<circle cx="${cx}" cy="${cy}" r="${(r * .9).toFixed(2)}" fill="${k.coral}" stroke="${k.L}" stroke-width="1.1"/>` +
+    `<circle cx="${(cx + r * .22).toFixed(2)}" cy="${(cy + r * .22).toFixed(2)}" r="${(r * .5).toFixed(2)}" fill="${k.coralSh}"/>` +
+    `<circle cx="${cx}" cy="${cy}" r="${(r * .32).toFixed(2)}" fill="${k.oroLi}"/>`;
+  /** nube redonda apoyada en y */
+  const nube = (k, x0, x1, y) => {
+    const w = x1 - x0;
+    return P(k, `M${x0 + 1.5} ${y} C${x0 - 1} ${y} ${x0 - .8} ${y - 4.6} ${x0 + 2.4} ${y - 4.8} C${x0 + w * .2} ${y - 8.4} ${x0 + w * .42} ${y - 8.2} ${x0 + w * .5} ${y - 5.6} C${x0 + w * .58} ${y - 9} ${x0 + w * .86} ${y - 8.6} ${x0 + w * .86} ${y - 5} C${x1 + 1.4} ${y - 5.2} ${x1 + 1.6} ${y} ${x1 - 1} ${y}Z`, k.menta) +
+      F(`M${x0} ${y - 1.8} C${x0 + w * .3} ${y - .9} ${x0 + w * .75} ${y - .9} ${x1 + .4} ${y - 1.9} C${x1 + .3} ${y - .6} ${x1 - .2} ${y} ${x1 - 1} ${y} H${x0 + 1.5} C${x0 + .6} ${y} ${x0 + .1} ${y - .7} ${x0} ${y - 1.8}Z`, k.mentaSh);
+  };
+  /** copa redonda de árbol (tres bollos) */
+  const copa = (k, cx, cy, r) =>
+    P(k, `M${cx - r} ${cy + r * .35} C${cx - r * 1.25} ${cy - r * .3} ${cx - r * .6} ${cy - r * .9} ${cx - r * .2} ${cy - r * .75} C${cx - r * .05} ${cy - r * 1.25} ${cx + r * .75} ${cy - r * 1.15} ${cx + r * .7} ${cy - r * .55} C${cx + r * 1.25} ${cy - r * .5} ${cx + r * 1.3} ${cy + r * .3} ${cx + r * .9} ${cy + r * .55} C${cx + r * .6} ${cy + r * .9} ${cx - r * .7} ${cy + r * .9} ${cx - r} ${cy + r * .35}Z`, k.salviaCl) +
+    F(`M${cx + r * .9} ${cy + r * .55} C${cx + r * .6} ${cy + r * .9} ${cx - r * .7} ${cy + r * .9} ${cx - r} ${cy + r * .35} C${cx - r * .4} ${cy + r * .55} ${cx + r * .5} ${cy + r * .5} ${cx + r * 1.05} ${cy + r * .1} C${cx + r * 1.08} ${cy + r * .3} ${cx + r} ${cy + r * .45} ${cx + r * .9} ${cy + r * .55}Z`, k.salvia) +
+    F(`M${cx - r * .55} ${cy - r * .45} C${cx - r * .4} ${cy - r * .7} ${cx - r * .15} ${cy - r * .7} ${cx - r * .05} ${cy - r * .55}`, 'none') +
+    P(k, `M${cx - r * .6} ${cy - r * .35} C${cx - r * .45} ${cy - r * .6} ${cx - r * .2} ${cy - r * .62} ${cx - r * .08} ${cy - r * .48}`, null, 1.2);
+  /** tronco con raíces, de (cx, base) hasta y arriba */
+  const tronco = (k, cx, base, arriba, w) =>
+    P(k, `M${cx - w / 2} ${arriba} C${cx - w / 2} ${base - 4} ${cx - w / 2 - 1} ${base - 1.5} ${cx - w / 2 - 3} ${base} H${cx + w / 2 + 3} C${cx + w / 2 + 1} ${base - 1.5} ${cx + w / 2} ${base - 4} ${cx + w / 2} ${arriba}Z`, k.madera) +
+    F(`M${cx + w * .1} ${arriba + 1} H${cx + w / 2 - .8} C${cx + w / 2 - .8} ${base - 4} ${cx + w / 2 + .2} ${base - 1.6} ${cx + w / 2 + 2} ${base - .9} H${cx + w * .25}Z`, k.maderaSh);
+
+
   /* ---------- los símbolos (caja de 32×32) ---------- */
   const SIMBOLOS = {
     // Primer hechizo: varita con destello
@@ -313,45 +345,48 @@
         F(destello(12.2, 11.4, 2.2), k.oroLi);
     },
 
-    // Quinto piso: torre con bandera
+    // Primera rama: brote que sale de la tierra
     piso5: (k) =>
-      P(k, 'M10 29 L11.5 14 H20.5 L22 29Z', k.salviaCl) +
-      F('M17.8 14 H20.5 L22 29 H18.8Z', k.salvia) +
-      P(k, 'M9.4 15.4 H22.6 V11.6 H9.4Z', k.salvia) +
-      P(k, 'M8 12 L16 4 L24 12Z', k.pino) +
-      P(k, 'M16 4 V0.8', null, 1.6) +
-      P(k, 'M16 1 L21 2.6 L16 4.2Z', k.coral, 1.4) +
-      `<rect x="14.3" y="17.4" width="3.4" height="4.8" rx="1.7" fill="${k.oro}" stroke="${k.L}" stroke-width="1.5"/>` +
-      P(k, 'M13.8 29 V25.6 C13.8 23.8 18.2 23.8 18.2 25.6 V29', k.madera, 1.6),
+        P(k, 'M3 28.4 C6 23.4 26 23.4 29 28.4Z', k.madera) + F('M5.4 27.2 C10 26 22 26 26.6 27.2 L28 28.4 H4Z', k.maderaSh) +
+      `<path d="M16 25 C16 20 15.4 16 16.2 12" fill="none" stroke="${k.L}" stroke-width="4.4" stroke-linecap="round"/>` +
+      `<path d="M16 25 C16 20 15.4 16 16.2 12" fill="none" stroke="${k.salviaCl}" stroke-width="2" stroke-linecap="round"/>` +
+      hoja(k, 16.1, 13.4, 11, -160, k.menta, k.mentaSh) + hoja(k, 16.3, 12.4, 11.6, -25, k.salviaCl, k.salvia) +
+      P(k, destello(25.6, 6, 2.8), k.oroLi, 1.3) + P(k, destello(6.4, 8.8, 1.8), k.oroLi, 1.1),
 
-    // Décimo piso: castillo de dos torres
-    piso10: (k) => {
-      const torre = (x, bandera) =>
-        P(k, `M${x} 29 V12 H${x + 7} V29Z`, k.salvia) +
-        F(`M${x + 4.8} 12.8 H${x + 6.2} V28.2 H${x + 4.8}Z`, k.pinoSh) +
-        P(k, `M${x - 1.2} 12.4 L${x + 3.5} 4.6 L${x + 8.2} 12.4Z`, k.pino) +
-        P(k, `M${x + 3.5} 4.6 V1.6`, null, 1.5) +
-        P(k, bandera ? `M${x + 3.5} 1.6 L${x + 7.6} 3 L${x + 3.5} 4.4Z` : `M${x + 3.5} 1.6 L${x - .6} 3 L${x + 3.5} 4.4Z`, k.coral, 1.3) +
-        `<rect x="${x + 2.2}" y="15.6" width="2.6" height="3.8" rx="1.3" fill="${k.oro}" stroke="${k.L}" stroke-width="1.3"/>`;
-      return P(k, 'M8 29 V14.5 H10.8 V16.6 H13.6 V14.5 H18.4 V16.6 H21.2 V14.5 H24 V29Z', k.salviaCl) +
-        F('M8.9 19 H23.1 V19.8 H8.9Z', k.salvia) +
-        torre(2.5, false) + torre(22.5, true) +
-        P(k, 'M12.6 29 V24 C12.6 20.6 19.4 20.6 19.4 24 V29', k.madera, 1.8) +
-        P(k, 'M16 21.4 V29', null, 1.4);
+    // Décimo nivel: nido en la rama con un huevo dorado
+    piso10: (k) =>
+        `<path d="M2 21.4 C10 19.6 22 19.6 30 17" fill="none" stroke="${k.L}" stroke-width="5" stroke-linecap="round"/>` +
+      `<path d="M2 21.4 C10 19.6 22 19.6 30 17" fill="none" stroke="${k.madera}" stroke-width="2.6" stroke-linecap="round"/>` +
+      hoja(k, 26.4, 17.8, 7.6, 70, k.menta, k.mentaSh) + hoja(k, 4.8, 21, 7, -110, k.salviaCl, k.salvia) +
+      `<ellipse cx="16" cy="11.6" rx="4.2" ry="5.2" fill="${k.oro}" stroke="${k.L}" stroke-width="1.8"/>` + F(destello(14.4, 9.6, 1.4), k.oroLi) +
+      P(k, 'M7.6 13.6 C8 19.4 24 19.4 24.4 13.6 C20 15.6 12 15.6 7.6 13.6Z', k.maderaCl, 1.8) +
+      P(k, 'M9.4 16.4 C13 17.6 19 17.6 22.6 16.4', null, 1.1) + P(k, 'M11 14.6 L13 17.4 M15 15.4 L16.8 18 M19.6 14.8 L18.4 17.6', null, 1),
+
+    // Tocar el cielo: copa del ceibo entre las nubes, con estrella
+    piso20: (k) =>
+        tronco(k, 16, 30, 20, 4.4) + copa(k, 16, 15, 9.6) +
+      nube(k, 2, 30, 29) +
+      P(k, estrella(25.6, 5.4, 4.4), k.oro, 1.6) + P(k, destello(5.4, 6.4, 3), k.oroLi, 1.3) + P(k, destello(10, 2.4, 1.6), k.oroLi, 1),
+
+    // Las cuatro estaciones (nivel 120): una hoja por estación alrededor de una flor
+    arbol120: (k) => { // Primera estación: cuatro hojas, una por estación, alrededor de una flor
+      const cols = [[k.menta, k.mentaSh], [k.salviaCl, k.salvia], [k.oro, k.oroSh], [k.coral, k.coralSh]];
+      let s = '';
+      cols.forEach((c, i) => { const a = -135 + i * 90, r = a * Math.PI / 180; s += hoja(k, (16 + Math.cos(r) * 3).toFixed(2), (16.4 + Math.sin(r) * 3).toFixed(2), 12, a, c[0], c[1]); });
+      return s + florChica(k, 16, 16.4, 5.2);
     },
 
-    // Tocar el cielo: punta de la torre entre nubes, con estrellas
-    piso20: (k) =>
-      P(k, 'M12.4 23 L13.2 12.4 H18.8 L19.6 23Z', k.salviaCl) +
-      F('M16.8 12.4 H18.8 L19.6 23 H17.4Z', k.salvia) +
-      P(k, 'M11.8 13.6 H20.2 V10.6 H11.8Z', k.salvia) +
-      P(k, 'M10.4 11 L16 4.4 L21.6 11Z', k.pino) +
-      `<rect x="14.6" y="15.6" width="2.8" height="4" rx="1.4" fill="${k.oro}" stroke="${k.L}" stroke-width="1.3"/>` +
-      P(k, 'M3.6 28.6 C1 28.6 .8 23.6 4.6 23.6 C5 20.4 9.6 19.6 11.4 22.2 C12.4 19 18.4 18.6 20 21.8 C21.6 19.6 26.8 20 26.8 23.6 C30.8 23.4 31.4 28.6 28.4 28.6Z', k.menta) +
-      F('M2.6 26.6 C5 27.4 26 27.4 30.2 26.4 C30 27.8 29.4 28.6 28.4 28.6 H3.6 C3 28.6 2.7 27.8 2.6 26.6Z', k.mentaSh) +
-      P(k, estrella(25.6, 7.4, 4.6), k.oro, 1.7) +
-      P(k, destello(5.6, 8.4, 3.4), k.oroLi, 1.5) +
-      P(k, destello(9.6, 3.2, 1.8), k.oroLi, 1.2),
+    // Hoja de oro (nivel 300)
+    arbol300: (k) =>
+        hoja(k, 5.6, 26.4, 25, -48, k.oro, k.oroSh) +
+      P(k, 'M3.6 28.6 C4.6 27.6 5.2 27 6 26', null, 1.8) +
+      P(k, destello(24.6, 22, 3.4), k.oroLi, 1.3) + P(k, destello(7.4, 9, 2.6), k.oroLi, 1.2) + P(k, destello(27.8, 5.6, 1.8), k.oroLi, 1),
+
+    // El Gran Ceibo (nivel 500): el árbol entero en flor, con estrella en la punta
+    arbol500: (k) =>
+        tronco(k, 16, 30, 19, 5.6) + copa(k, 16, 13.4, 12.6) +
+      florChica(k, 8, 12, 2.8) + florChica(k, 14.4, 6.6, 2.8) + florChica(k, 21.6, 9.6, 2.8) + florChica(k, 11.6, 17.2, 2.6) + florChica(k, 21.2, 17, 2.6) +
+      P(k, estrella(16, 2.4, 3.2), k.oro, 1.4),
 
     // Cazajefes: corona del jefe partida en dos
     jefe1: (k) => {

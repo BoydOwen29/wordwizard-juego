@@ -8,6 +8,12 @@
  *   WWVida.conjuro(x, y)         mariposas que salen del sombrero de Silabo
  *   WWVida.ahora(nombre)         'conejo' | 'caracol' | 'dragon' (para probar en el laboratorio)
  *
+ * Piezas que comparte con el Gran Ceibo (mapa-arbol.js), que las dibuja en su propia capa (`cont`, en sus coordenadas):
+ *   WWVida.chispas(x, y, cont, forma, n)   chispitas (o pétalos, copos, hojas: `forma` es el SVG de cada una)
+ *   WWVida.burbuja(x, y, texto, cls, cont) globito corto que se va solo
+ *   WWVida.mariposas(x, y, cont)           las mariposas del conjuro
+ *   WWVida.DIBUJO                          los dibujos (mariposa, conejo…)
+ *
  * Sorpresas: la telaraña de la rama (la araña baja enojada y se va), el conejo que cruza, el caracol que se esconde,
  * el dragón que pasa muy de vez en cuando (si lo tocás, escupe fuego y da una vuelta), el búho que ulula,
  * la luna que guiña y chispitas donde toques.
@@ -122,12 +128,12 @@
       if (this.cont) this.cont.classList.toggle('vida-dormida', !on);
     },
 
-    /** Agrega un elemento posicionado (x, y en la capa). */
-    poner(html, cls, x, y) {
+    /** Agrega un elemento posicionado (x, y en la capa; `cont` si es otra capa, como el mapa del Gran Ceibo). */
+    poner(html, cls, x, y, cont) {
       const el = document.createElement('div');
       el.className = 'v ' + cls; el.innerHTML = html;
       el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px';
-      this.cont.appendChild(el);
+      (cont || this.cont).appendChild(el);
       return el;
     },
 
@@ -202,8 +208,8 @@
       this.aranaEstado = 'tela';
     },
 
-    burbuja(x, y, texto, cls) {
-      const b = this.poner(`<span>${texto}</span>`, 'v-burbuja ' + (cls || ''), x, y);
+    burbuja(x, y, texto, cls, cont) {
+      const b = this.poner(`<span>${texto}</span>`, 'v-burbuja ' + (cls || ''), x, y, cont);
       setTimeout(() => b.remove(), 1700);
       return b;
     },
@@ -300,8 +306,12 @@
       if (!this.cont) return;
       sonar('conjuro');
       const [cx, cy] = this.local(x, y);
+      this.mariposas(cx, cy);
+    },
+    /** Cuatro mariposas que salen de (cx, cy) y se van volando (en la capa `cont`, o en la del bosque). */
+    mariposas(cx, cy, cont) {
       ['#f2c66d', '#e8907a', '#c9b6ff', '#9fd8c4'].forEach((col, i) => {
-        const m = this.poner(DIBUJO.mariposa(col), 'v-mariposa-caja', cx - 12, cy - 10);
+        const m = this.poner(DIBUJO.mariposa(col), 'v-mariposa-caja', cx - 12, cy - 10, cont);
         const dx = (i - 1.5) * azar(40, 70), sube = azar(160, 260), ms = azar(2600, 3600);
         m.animate([
           { transform: 'translate(0,0) scale(.3)', opacity: 0 },
@@ -314,11 +324,13 @@
     },
 
     // -------------------------------------------------------------- chispitas donde toques
-    chispas(x, y) {
-      const n = 6;
+    /** `forma`: el SVG de cada partícula (10×10, centrado); sin ella, la estrellita dorada. `n`: cuántas (6). */
+    chispas(x, y, cont, forma, n) {
+      n = n || 6;
+      const svg = forma || '<svg viewBox="-5 -5 10 10" width="10" height="10"><path d="M0 -5 Q1 -1 5 0 Q1 1 0 5 Q-1 1 -5 0 Q-1 -1 0 -5Z" fill="#fff1bf"/></svg>';
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2 + azar(-.3, .3), d = azar(22, 38);
-        const s = this.poner('<svg viewBox="-5 -5 10 10" width="10" height="10"><path d="M0 -5 Q1 -1 5 0 Q1 1 0 5 Q-1 1 -5 0 Q-1 -1 0 -5Z" fill="#fff1bf"/></svg>', 'v-chispa', x - 5, y - 5);
+        const s = this.poner(typeof svg === 'function' ? svg(i) : svg, 'v-chispita', x - 5, y - 5, cont);
         s.animate([{ transform: 'translate(0,0) scale(.4)', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px) scale(1) rotate(90deg)`, opacity: 0 }],
           { duration: azar(500, 750), easing: 'cubic-bezier(.2,.7,.3,1)' }).finished.then(() => s.remove(), () => s.remove());
       }
@@ -387,5 +399,6 @@
     ahora(nombre) { if (this[nombre]) this[nombre](); },
   };
 
+  Vida.DIBUJO = DIBUJO;
   window.WWVida = Vida;
 })();

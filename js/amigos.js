@@ -17,6 +17,7 @@
  *   WWAmigos.responder(clave, de, acepta) → Promise<{estado}>   ok | ya | lleno | rechazada | no_hay | red
  *   WWAmigos.quitar(clave, id)         → Promise<boolean>
  *   WWAmigos.ranking(clave, tipo, {fecha, lunes}) → Promise<[filas del ranking mundial de mis amigos y mías]|null>
+ *                                        tipo: hoy | semana | torre | arbol (altura en el árbol: ranking_arbol)
  *   WWAmigos.pendiente / guardarPendiente / olvidarPendiente   el código que llegó por link y todavía no se usó
  *   WWAmigos.avisados(clave) / marcarAvisados(clave, ids)      los amigos que ya se anunciaron con "se sumó a tus amigos"
  * Lo guardado va por id de cuenta, el de la sesión con la que se hizo cada pedido. Un pedido que vuelve después de un
@@ -168,7 +169,7 @@
     return true;
   }
 
-  /** Las filas del ranking mundial (las mismas vistas) solo de mis amigos y mías. tipo: hoy | semana | torre */
+  /** Las filas del ranking mundial (las mismas vistas) solo de mis amigos y mías. tipo: hoy | semana | torre | arbol */
   async function ranking(clave, tipo, opc) {
     const l = await lista(clave);
     if (l === null) return null;
@@ -176,7 +177,8 @@
     const ids = l.map((x) => x.amigo).concat(yo ? [yo] : []);
     if (!ids.length) return [];
     const en = `usuario=in.(${ids.join(',')})&idioma=eq.${idioma()}`;
-    const ruta = tipo === 'torre' ? `ranking_torre_arcana?${en}&select=usuario,nombre,mejor_puntaje:puntaje,mejor_piso:piso,jefes`
+    const ruta = tipo === 'arbol' ? `ranking_arbol?${en}&select=usuario,nombre,nivel,estrellas&order=nivel.desc,estrellas.desc`
+      : tipo === 'torre' ? `ranking_torre_arcana?${en}&select=usuario,nombre,mejor_puntaje:puntaje,mejor_piso:piso,jefes`
       : tipo === 'semana' ? `ranking_semanal?${en}&semana=eq.${opc.lunes}&select=usuario,nombre,puntos,dias`
         : `ranking_diario?${en}&fecha=eq.${opc.fecha}&select=usuario,nombre,puntos,palabras,rango`;
     try { const res = await R().rest(ruta); return res.ok ? await res.json() : null; } catch (e) { return null; }

@@ -34,7 +34,8 @@
   const deCuenta = (k, id) => (id ? leer(k, {})[id] : null);
   function guardarDeCuenta(k, id, v) { if (!id) return; const t = leer(k, {}); t[id] = v; escribir(k, t); }
 
-  const LOCAL = typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  // WW_BETA: la beta que se prueba como Artifact (tools/build-artifact.js --beta), sin red: todo simulado
+  const LOCAL = typeof location !== 'undefined' && (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || (typeof window !== 'undefined' && window.WW_BETA === true));
   const SIM = LOCAL && (() => { try { return localStorage.getItem('ww.retos.simular') === '1'; } catch (e) { return false; } })();
   const activo = () => SIM || !!(R() && R().activo());
   const miId = (clave) => (SIM ? 'sim-yo' : R() ? R().miId(clave) : null);

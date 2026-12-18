@@ -135,7 +135,9 @@
         for (const m of ms) {
           if (m.type === 'characterData') nodoTexto(m.target);
           else if (m.type === 'attributes') atributos(m.target);
-          else m.addedNodes.forEach(recorrer);
+          // un nodo que se agregó y ya se sacó (el mapa del Gran Ceibo repinta por tramos) no se ve: no se traduce ni cuenta como
+          // texto sin traducir (desconectado, closest('[data-no-t]') ya no encuentra a su pantalla)
+          else m.addedNodes.forEach((n) => { if (n.isConnected) recorrer(n); });
         }
       }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['title', 'placeholder', 'aria-label'] });
     };

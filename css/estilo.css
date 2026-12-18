@@ -301,6 +301,12 @@ button.tarjeta-nombre .ic { flex: none; width: .8em; height: .8em; opacity: .85;
 .metas-primera span { min-width: 24px; text-align: center; font: 700 calc(12px * var(--letra, 1)) var(--display); padding: 1px 6px; border-radius: 999px; background: rgba(15,29,34,.62); color: var(--texto-suave); border: 2px solid transparent; }
 .metas-primera span.ok { background: var(--oro); color: #2a2412; border-color: #1d2620; }
 .metas-primera span.pum { animation: pum .45s var(--spring); }
+/* Gran Ceibo: la regla de un nivel que repite base (cinco, dorada, sinVocal, reloj) */
+.variante-chip { position: absolute; right: 4px; top: 2px; max-width: 62%; z-index: 2; pointer-events: none; text-align: right; padding: 3px 9px 4px; border-radius: 12px; background: rgba(15,29,34,.72); border: 2px solid #c49a42; }
+.variante-chip b { display: block; font: 700 calc(12px * var(--letra, 1))/1.15 var(--display); color: #f2c66d; letter-spacing: .3px; }
+.variante-chip small { display: block; font: 800 calc(10px * var(--letra, 1))/1.25 var(--texto-f, 'Nunito'); color: #dfebd6; }
+.fichas .ficha.dorada { background: #f2c66d; color: #2a2412; border-color: #8a6420; box-shadow: inset 0 -5px 0 #c49a42, 0 4px 0 #8a6420, 0 0 0 3px rgba(242,198,109,.45); }
+.fichas .ficha.dorada.usada { opacity: .4; }
 .combo { position: absolute; right: 6px; top: 0; font-family: var(--display); font-weight: 700; font-size: calc(20px * var(--letra, 1)); color: var(--oro); text-shadow: 0 0 14px rgba(242,198,109,.6); }
 .combo.pum { animation: pum .45s var(--spring); }
 .combo.fuego::after { content: ' 🔥'; }
@@ -461,6 +467,8 @@ kbd { background: rgba(223,235,214,.14); border-radius: 6px; padding: 1px 8px; f
 .toast.logro small { color: var(--texto-suave); }
 .toast span { font-size: calc(22px * var(--letra, 1)); }
 .toast.accion { pointer-events: auto; cursor: pointer; }
+/* con un cartel abierto, los avisos van arriba para no tapar su botón (los logros esperan a que se cierre: App.toast) */
+body:has(> #modal:not(.oculto)) #toasts { top: calc(12px + env(safe-area-inset-top, 0px)); bottom: auto; }
 @keyframes toast { 0% { opacity: 0; transform: translateY(16px) scale(.95); } 12%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-8px); } }
 .modal { position: fixed; inset: 0; background: rgba(14,24,30,.62); z-index: 40; display: flex; align-items: center; justify-content: center; padding: 20px; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: fundido .25s; }
 @keyframes fundido { from { opacity: 0; } }
@@ -954,6 +962,11 @@ body.con-tabbar .pantalla.con-tabs, body.con-tabbar #p-mapa { padding-bottom: ca
 .tabbar button.activa { color: var(--oro); }
 .tabbar button.activa .ic { transform: translateY(-2px) scale(1.08); filter: drop-shadow(0 0 6px rgba(242,198,109,.55)); }
 .tabbar button:active .ic { transform: translateY(2px); }
+/* el Gran Ceibo, al medio y más grande: medallón de piedra que sobresale de la barra */
+.tabbar .tab-central .ic { width: 40px; height: 40px; margin-top: -24px; padding: 6px; box-sizing: content-box; border-radius: 50%; background: var(--piedra); border: 3px solid var(--borde-m);
+  box-shadow: inset 0 3px 0 rgba(255,255,255,.12), 0 4px 0 var(--borde-m), 0 6px 14px rgba(10,20,25,.35); }
+.tabbar .tab-central.activa .ic { border-color: var(--oro); transform: translateY(-2px); filter: none; box-shadow: inset 0 3px 0 rgba(255,255,255,.12), 0 4px 0 var(--borde-m), 0 0 14px rgba(242,198,109,.5); }
+.tabbar .tab-central:active .ic { transform: translateY(2px); }
 
 #p-menu { justify-content: space-between; }
 .hud-inicio { display: flex; align-items: center; gap: 6px; position: relative; }
@@ -1231,6 +1244,14 @@ html, body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap
 .pase-inc { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 4px; }
 .pase-inc div { border-radius: 14px; padding: 8px 6px; background: rgba(255,255,255,.05); border: 2px solid rgba(242,198,109,.25); font-size: calc(12.5px * var(--letra, 1)); font-weight: 800; color: #e3ece0; line-height: 1.25; text-align: center; }
 .pase-inc .ic { display: block; width: 24px; height: 24px; margin: 0 auto 3px; }
+.pase-inc-todo { gap: 6px; }
+.pase-inc-todo div { display: flex; align-items: center; gap: 6px; padding: 5px 7px; text-align: left; font-size: calc(12px * var(--letra, 1)); line-height: 1.2; border-radius: 12px; }
+.pase-inc-todo .ic { flex: none; width: 20px; height: 20px; margin: 0; }
+.pase-inc-todo div:last-child:nth-child(odd) { grid-column: 1 / -1; justify-content: center; }   /* impar (sin anuncios todavía): la última, al medio */
+/* el cartel del Pase con todo lo que incluye: Silabo más chico y menos aire, para que el botón de pagar entre en 375×812 */
+.modal-caja:has(.pase-inc-todo) .modal-silabo { width: 58px; margin-top: -4px; }
+.modal-caja:has(.pase-inc-todo) .pase-planes { margin-top: 10px; }
+@media (max-height: 700px) { .modal-caja:has(.pase-inc-todo) .modal-silabo { display: none; } }
 .pase-planes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 16px 0 6px; }
 .pase-plan { position: relative; border-radius: 18px; padding: 14px 6px 10px; cursor: pointer; border: 3px solid var(--linea); color: #f3f6ee; font-family: inherit;
   background: #2c4d58; box-shadow: inset 0 -5px 0 rgba(0,0,0,.18), 0 4px 0 var(--linea); display: flex; flex-direction: column; align-items: center; gap: 2px; transition: transform .15s; }
@@ -1256,6 +1277,7 @@ html, body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap
 .mision.de-temporada { background: rgba(201,72,91,.12); box-shadow: inset 0 0 0 2px rgba(201,72,91,.45); border-radius: 12px; }
 .mision.de-temporada { background: color-mix(in srgb, var(--temp, #c9485b) 12%, transparent); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--temp, #c9485b) 45%, transparent); }
 .mision.de-temporada .mision-icono .flor-ceibo { width: 30px; height: 30px; }
+.mision.de-temporada { padding: 7px 10px; }   /* QA 17/12/2026: el 0/5 quedaba pegado al borde del recuadro */
 .mision-tag { display: block; font: 600 calc(11.5px * var(--letra, 1)) var(--display); color: var(--temp-osc, #a33849); letter-spacing: .3px; }
 .mision.de-temporada .mision-barra > div { background: var(--temp, #c9485b); }
 .misiones-puntos i.flor { background: var(--temp, #c9485b); }
@@ -1767,6 +1789,62 @@ body.lugar-pradera #p-juego .hud, body.lugar-pradera #p-juego .progreso, body.lu
 .am-rotar.seguro { color: #f3c2b6; text-decoration: none; }
 .am-panel .mis-amigos { max-height: 30vh; }
 .am-sol span { white-space: normal; overflow-wrap: anywhere; line-height: 1.2; }
+/* Nombre#número y grupos (rama arbol-amigos-ui; docs/AMIGOS.md). Madera y bronce como el resto del panel. */
+.am-etq { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 8px 10px 8px 14px; border-radius: 14px; background: rgba(20,33,40,.35); border: 2px solid var(--borde-p); text-align: left; }
+.am-etq-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.am-etq-txt small { font: 700 calc(11px * var(--letra, 1)) var(--texto-f); color: var(--texto-suave); letter-spacing: .5px; text-transform: uppercase; }
+.am-etq-txt b { font: 600 calc(20px * var(--letra, 1))/1.15 var(--display); color: var(--texto); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.am-etq-num { color: var(--oro); }
+.am-etq .btn-aceptar:disabled { opacity: .5; }
+.am-agregar { margin-top: 2px; }
+.am-etq-tipear .modal-input { text-transform: none; letter-spacing: .5px; font-family: var(--texto-f); min-width: 0; }
+.modal-caja .am-etq-tipear p.am-msj:empty { display: none; }
+.modal-caja p.am-o { margin: 8px 0 -4px; font-size: calc(12px * var(--letra, 1)); color: var(--texto-suave); }
+.am-encontrado { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 6px 0 2px; padding: 8px 10px; border-radius: 14px; background: rgba(103,148,143,.22); border: 1px solid rgba(146,175,161,.55); text-align: left; }
+.am-enc-ic .ic { width: 28px; height: 28px; display: block; }
+.am-enc-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.am-enc-txt b { display: flex; min-width: 0; font-size: calc(15px * var(--letra, 1)); line-height: 1.2; }
+.am-enc-nombre { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.am-enc-txt b .am-etq-num { flex: none; }
+.am-enc-txt small { font-size: calc(12px * var(--letra, 1)); color: var(--texto-suave); }
+.am-enc-txt small .ic { width: 13px; height: 13px; vertical-align: -2px; }
+.am-encontrado .btn { flex: 1 1 100%; padding: 7px 10px 9px; font-size: calc(14px * var(--letra, 1)); line-height: 1.15; }
+.am-enc-estado { flex: none; max-width: 40%; font: 800 calc(12px * var(--letra, 1)) var(--texto-f); color: var(--oro); text-align: right; }
+.am-grupos-lista { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 4px; }
+.am-grupo { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px 8px 12px; border-radius: 12px; border: 2px solid var(--borde-p); background: rgba(20,33,40,.35); color: var(--texto); font: 800 calc(14px * var(--letra, 1)) var(--texto-f); text-align: left; cursor: pointer; }
+.am-grupo-nombre { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.am-grupo small { flex: none; font-weight: 700; color: var(--texto-suave); font-size: calc(12px * var(--letra, 1)); }
+.am-grupo-ir { flex: none; color: var(--bronce-hi); font-size: calc(20px * var(--letra, 1)); line-height: 1; }
+.am-armar { width: 100%; margin-top: 8px; padding: 8px 10px 10px; font-size: calc(15px * var(--letra, 1)); }
+.gr-panel h3 { overflow-wrap: anywhere; }
+.modal-caja p.gr-sub { margin: -4px 0 8px; font-size: calc(13px * var(--letra, 1)); color: var(--texto-suave); }
+.gr-codigo b { font-size: calc(26px * var(--letra, 1)); }
+.modal-caja p.gr-vence { text-align: center; margin: 2px 0 8px; }
+.am-botones.gr-uno { grid-template-columns: 1fr; }
+.modal-caja p.gr-que { margin: -2px 2px 6px; }
+.gr-lista { position: relative; display: flex; flex-direction: column; gap: 5px; max-height: 42vh; max-height: 42dvh; overflow-y: auto; overscroll-behavior: contain; margin: 0 0 4px; }
+.gr-fila { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px; background: rgba(20,33,40,.35); text-align: left; }
+.gr-fila.yo { background: rgba(232,196,105,.16); box-shadow: inset 0 0 0 2px rgba(232,196,105,.5); }
+.gr-pos { flex: none; width: 1.6em; text-align: center; font: 600 calc(15px * var(--letra, 1)) var(--display); color: var(--bronce-hi); }
+.gr-nombre { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.gr-nom { font-weight: 800; font-size: calc(14px * var(--letra, 1)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gr-nombre small { font-size: calc(11px * var(--letra, 1)); color: var(--texto-suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gr-nivel { flex: none; display: flex; flex-direction: column; align-items: center; line-height: 1; min-width: 2.6em; }
+.gr-nivel b { font: 600 calc(17px * var(--letra, 1)) var(--display); color: var(--oro); }
+.gr-nivel small { font: 700 calc(9px * var(--letra, 1)) var(--texto-f); color: var(--texto-suave); letter-spacing: .5px; }
+.gr-sacar { padding: 2px 9px; }
+.modal-caja p.gr-msj { text-align: center; }
+.gr-fin { margin-top: 4px; }
+.gr-fin.seguro { color: #f3c2b6; text-decoration: none; }
+.modal-caja p.gr-invita { font: 600 calc(22px * var(--letra, 1))/1.15 var(--display); color: var(--oro); overflow-wrap: anywhere; margin: 4px 0 6px; }
+.modal-caja p.gr-link { font-weight: 800; color: var(--oro); overflow-wrap: anywhere; font-size: calc(13px * var(--letra, 1)); }
+.modal-caja p.gr-msj:empty { min-height: 0; }
+/* cambiar el nombre: lo que cuesta */
+.modal-caja p.nombre-costo { margin: 4px 0 0; font-size: calc(14px * var(--letra, 1)); font-weight: 800; color: var(--oro); }
+.modal-caja p.nombre-costo.gratis { color: var(--texto); }
+.modal-caja p.nombre-costo small { display: block; font-weight: 700; color: var(--texto-suave); font-size: calc(12px * var(--letra, 1)); }
+.modal-caja p.nombre-costo .ic { width: 16px; height: 16px; vertical-align: -3px; }
+.modal-caja p.nombre-falta { margin: 4px 0 0; font-size: calc(13px * var(--letra, 1)); color: #f3c2b6; }
 /* Pedir reseña en Play (lab/pedir-resena.html, opción A): un botón dorado y "Más tarde" como link abajo */
 .modal-resena .fila { flex-direction: column; gap: 2px; }
 .modal-resena .fila .btn-primario { flex: none; }
@@ -1788,7 +1866,8 @@ body.lugar-pradera #p-juego .hud, body.lugar-pradera #p-juego .progreso, body.lu
 /* resultado y práctica */
 .res-botones .btn-retar { grid-column: 1 / -1; background: var(--oro); color: #2a2412; box-shadow: inset 0 3px 0 #ffe2a0, inset 0 -5px 0 var(--bronce), 0 4px 0 var(--borde-m); text-shadow: none; animation: latidoReto 2.2s ease-in-out infinite; }
 .btn-retar .ic, .btn-practica-retar .ic { width: 22px; height: 22px; vertical-align: -5px; }
-.btn-practica-retar { margin-top: 8px; width: 100%; }
+.btn-practica-retar { margin-top: 8px; width: 100%; flex-shrink: 0; }
+.btn-retar small.btn-retar-sub { display: block; font-size: calc(12px * var(--letra, 1)); font-weight: 800; opacity: .8; margin-top: -1px; }
 /* la hoja "Retá a un amigo": de madera, desde abajo */
 .modal:has(.hoja-retar) { align-items: flex-end; padding: 0; }
 .modal-caja.hoja-retar { width: min(100%, 480px); border-radius: 22px 22px 0 0; border-bottom: 0; background: var(--madera); border-color: var(--borde-m); box-shadow: inset 0 3px 0 var(--madera-hi), 0 -10px 30px rgba(10,20,25,.45);
@@ -1889,6 +1968,260 @@ body.lugar-pradera #p-juego .hud, body.lugar-pradera #p-juego .progreso, body.lu
 @keyframes saludoSale { to { opacity: 0; transform: translateX(-4%) translateY(-8px) scale(.9); } }
 @media (prefers-reduced-motion: reduce) { .saludo-vuelta, .saludo-vuelta.sale { animation-duration: .01s; } }
 
+/* ===================== v2.70 · El Gran Ceibo (beta; lab/arbol.html, opción B) ===================== */
+#p-arbol { padding: 0; position: relative; overflow: hidden; background: #1e3844; user-select: none; -webkit-user-select: none; }
+#p-arbol.activa { animation: none; }
+.ar-scroll { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.ar-scroll::-webkit-scrollbar { display: none; }
+.ar-mundo { position: relative; margin: 0 auto; overflow: hidden; contain: layout paint; }
+/* cada tramo: una caja que recorta con el cielo (SVG), lo vivo de atrás (HTML), el dibujo (SVG) y lo vivo de adelante.
+   Lo que se mueve no va adentro de los SVG grandes (mapa-arbol.js, viva): así no se repintan en cada cuadro. */
+.ar-tc { position: absolute; left: 0; overflow: hidden; contain: strict; }
+.ar-tc > svg, .ar-tc > .ar-capa { position: absolute; left: 0; top: 0; }
+.ar-tramo { display: block; }
+.ar-capa { width: 100%; height: 100%; pointer-events: none; }
+/* el dibujo deja pasar el dedo donde no hay nada pintado (al cielo, que tiene las chispitas del aire) */
+.ar-dibujo { pointer-events: none; }
+.ar-dibujo > :not([pointer-events]) { pointer-events: auto; }
+.ar-v { position: absolute; display: block; pointer-events: none; }
+.ar-v > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.ar-mota { border-radius: 50%; }
+.ar-luz { background: radial-gradient(circle closest-side, #fff1bf 32%, rgba(255,241,191,.22) 36%, rgba(255,241,191,.22) 99%, transparent 100%); }
+/* solo se anima lo que está cerca de la pantalla (Mapa.gatear le pone .vivo); lo demás queda quieto */
+.ar-g:not(.vivo), .ar-g:not(.vivo) * { animation-play-state: paused !important; }
+.ar-mundo text { font-family: var(--display, 'Fredoka'), sans-serif; font-weight: 700; }
+.ar-mundo .nodo, .ar-mundo [data-pj], .ar-mundo [data-jefe], .ar-mundo [data-amigo], .ar-mundo [data-sil] { cursor: pointer; }
+.ar-mundo .nodo.actual .halo { animation: arHalo 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes arHalo { 50% { transform: scale(1.25); opacity: .12; } }
+.ar-mundo .nodo.recien > g { animation: arPop .55s cubic-bezier(.34,1.56,.64,1); transform-box: fill-box; transform-origin: center; }
+@keyframes arPop { 0% { transform: scale(.6); } 60% { transform: scale(1.18); } }
+.ar-mundo .p-cae { animation: pCae 8s linear infinite; }
+@keyframes pCae { 0% { transform: translate(0, -40px); opacity: 0; } 12% { opacity: .95; } 88% { opacity: .95; } 100% { transform: translate(-26px, 170px); opacity: 0; } }
+.ar-mundo .p-gira { animation: pGira 9s linear infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes pGira { 0% { transform: translate(0, -40px) rotate(0); opacity: 0; } 12% { opacity: 1; } 88% { opacity: 1; } 100% { transform: translate(34px, 170px) rotate(320deg); opacity: 0; } }
+.ar-mundo .p-luz { animation: pLuz 5s ease-in-out infinite; }
+@keyframes pLuz { 0%, 100% { transform: translate(0, 0); opacity: .15; } 50% { transform: translate(16px, -14px); opacity: 1; } }
+.ar-mundo .p-nube { animation: pNube 40s ease-in-out infinite alternate; }
+@keyframes pNube { to { transform: translateX(46px); } }
+/* vida y clima del Gran Ceibo (lab/arbol-vida.html, opción D): solo transform y opacity, nada de filter */
+.ar-mundo .v-cruza { animation: vCruza 22s linear infinite; }
+@keyframes vCruza { from { transform: translateX(-40px); } to { transform: translateX(440px); } }
+.ar-mundo .v-aleteo { animation: vAla .45s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+@keyframes vAla { to { transform: scaleY(-.5); } }
+.ar-mundo .v-rayo { animation: vRayo 7s linear infinite; }
+@keyframes vRayo { 0%, 70% { opacity: 0; } 71% { opacity: .95; } 72.5% { opacity: .15; } 74% { opacity: .8; } 77%, 100% { opacity: 0; } }
+.ar-mundo .v-aurora { animation: vAurora 10s ease-in-out infinite alternate; }
+@keyframes vAurora { to { transform: translateX(18px); opacity: .55; } }
+.ar-mundo .v-titila { animation: vTitila 3s ease-in-out infinite; }
+@keyframes vTitila { 50% { opacity: .25; } }
+.ar-mundo .v-fugaz { animation: vFugaz 7s linear infinite; }
+@keyframes vFugaz { 0% { opacity: 0; transform: translate(0, 0); } 2% { opacity: 1; } 9% { opacity: 0; transform: translate(-110px, 48px); } 100% { opacity: 0; transform: translate(-110px, 48px); } }
+.ar-mundo .v-viento { animation: vViento 6s ease-in-out infinite; }
+@keyframes vViento { 0% { opacity: 0; transform: translateX(-20px); } 30%, 60% { opacity: 1; } 100% { opacity: 0; transform: translateX(40px); } }
+.ar-mundo .v-zz { animation: vZz 3s ease-in-out infinite; }
+@keyframes vZz { 0% { opacity: 0; transform: translateY(4px); } 40%, 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-6px); } }
+.ar-mundo .v-pio { animation: vPio 1.6s ease-in-out infinite; }
+@keyframes vPio { 0%, 60%, 100% { transform: none; } 70% { transform: translateY(-3px); } }
+.ar-mundo .v-farol { animation: vFarol 3s ease-in-out infinite; }
+@keyframes vFarol { 50% { opacity: .4; } }
+.ar-mundo .v-columpio { animation: vColumpio 3.4s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 0; }
+@keyframes vColumpio { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
+.ar-mundo .v-humo { animation: vHumo 4s ease-in-out infinite; }
+@keyframes vHumo { 0% { opacity: 0; transform: translateY(4px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(4px, -10px); } }
+.ar-mundo .v-lluvia { animation: vLluvia 1.1s linear infinite; }
+@keyframes vLluvia { 0% { transform: translate(0, -20px); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(-10px, 34px); opacity: 0; } }
+.ar-mundo .v-deriva { animation: vDeriva 14s ease-in-out infinite alternate; }
+@keyframes vDeriva { to { transform: translateX(8px); } }
+.ar-mundo .v-rafaga { animation: vRafaga 6s linear infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes vRafaga { 0% { transform: translateX(0) rotate(0); opacity: 0; } 8% { opacity: 1; } 90% { opacity: 1; } 100% { transform: translateX(440px) rotate(720deg); opacity: 0; } }
+/* al pasar un nivel (una vez) */
+.ar-mundo .v-paso { pointer-events: none; z-index: 6; }
+.ar-mundo .v-paso svg { overflow: visible; }
+.ar-mundo .v-vuela { width: 100%; height: 100%; animation: vVuela 1.7s cubic-bezier(.3,.6,.4,1) forwards; }
+@keyframes vVuela { 0% { transform: translate(0, 0) scale(.5); opacity: 0; } 12% { opacity: 1; transform: translate(4px, -8px) scale(1); } 100% { transform: translate(100px, -130px) scale(.8); opacity: 0; } }
+.ar-mundo .v-ala-g { animation: vAla2 .16s linear infinite alternate; transform-box: fill-box; transform-origin: 100% 100%; }
+@keyframes vAla2 { to { transform: scaleY(-.6); } }
+.ar-mundo .v-chispa { position: absolute; left: 50%; top: 50%; width: 13px; height: 13px; margin: -6px; animation: vChispa 1.4s ease-out forwards; opacity: 0; }
+.ar-mundo .v-chispa svg { width: 100%; height: 100%; display: block; }
+@keyframes vChispa { 0% { transform: translate(0, 0) scale(.5); opacity: 0; } 12% { opacity: 1; } 50% { transform: translate(var(--x), var(--y)) rotate(120deg); opacity: 1; } 100% { transform: translate(calc(var(--x) * 1.3), calc(var(--y) + 46px)) rotate(260deg); opacity: 0; } }
+.ar-mundo .v-abre .v-media { position: absolute; left: 0; top: 0; width: 80px; height: 48px; }
+.ar-mundo .v-media.i { clip-path: inset(0 50% 0 0); animation: vAbreI 1.3s ease-in forwards; }
+.ar-mundo .v-media.d { clip-path: inset(0 0 0 50%); animation: vAbreD 1.3s ease-in forwards; }
+@keyframes vAbreI { 0%, 15% { transform: none; opacity: 1; } 100% { transform: translateX(-46px) scale(.85); opacity: 0; } }
+@keyframes vAbreD { 0%, 15% { transform: none; opacity: 1; } 100% { transform: translateX(46px) scale(.85); opacity: 0; } }
+/* cosas que se tocan (como el bosque del inicio): se mueven solo al tocarlas, con WAAPI (mapa-arbol.js, tocarCosa) */
+.ar-toques { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 5; pointer-events: none; }
+.ar-toques .v, .ar-toques .ar-ardilla { pointer-events: none; }
+.ar-mundo .ar-cosa-in { transform-box: fill-box; transform-origin: 50% 100%; }
+.ar-mundo [data-cosa="farol"] .ar-cosa-in, .ar-mundo [data-cosa="columpio"] .ar-cosa-in { transform-origin: 50% 0; }
+.ar-mundo [data-cosa="nube"] .ar-cosa-in { transform-origin: 50% 50%; }
+.ar-mundo .ar-ojos { display: none; }
+.ar-mundo .despierto .ar-ojos { display: inline; }
+.ar-mundo .despierto .ar-cerrados, .ar-mundo .despierto .v-zz { display: none; }
+.ar-ardilla { position: absolute; width: 48px; height: 44px; overflow: hidden; }
+.ar-ardilla-in { width: 48px; height: 44px; }
+.ar-ardilla svg { display: block; }
+.ar-ardilla.izq svg { transform: scaleX(-1); }
+.ar-mundo .ar-fugaz svg { width: 100%; height: 100%; overflow: visible; }
+.ar-sil { -webkit-touch-callout: none; touch-action: manipulation; }
+/* fuera de la pantalla, el mapa no se ve (display: none) y no anima nada. Mientras se ve, tapa todo el bosque del
+   fondo: en el teléfono el bosque no se dibuja (eran 160 animaciones y las luciérnagas debajo del mapa) */
+@media (max-width: 480px) { body.en-arbol #fondo { display: none; } }
+
+.ar-mundo .fig { position: absolute; pointer-events: auto; }
+.ar-mundo .fig svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.ar-sil { z-index: 4; transition: none; }
+.ar-sil .ar-sil-in { width: 100%; height: 100%; animation: arRespira 2.6s ease-in-out infinite; transform-origin: 50% 95%; }
+.ar-sil.izq .ar-sil-in svg { transform: scaleX(-1); }
+@keyframes arRespira { 50% { transform: translateY(-2px) scale(1.015, 1.025); } }
+.ar-sil .ar-sil-in.salto { animation: arSalto .8s cubic-bezier(.3,1.3,.5,1); }
+@keyframes arSalto { 0% { transform: none; } 25% { transform: translateY(2px) scale(1.08,.9); } 55% { transform: translateY(-26px) scale(.95,1.08); } 100% { transform: none; } }
+.ar-amigo { z-index: 3; }
+.ar-amigo .ar-am-mago { width: 100%; height: 100%; }
+.ar-mundo .chip-n { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; font: 700 calc(11px * var(--letra, 1))/1 var(--display, 'Fredoka'); padding: 3px 7px 3px; border-radius: 999px;
+  background: #4c5a4b; color: #f3f6ee; border: 2px solid #1d2620; box-shadow: inset 0 1.5px 0 #5f6e5c; }
+.ar-mundo .chip-n.retar { background: #f2c66d; color: #2a2412; box-shadow: inset 0 -2.5px 0 #c49a42, 0 2px 0 #1d2620; font-size: calc(12px * var(--letra, 1)); padding: 5px 10px 6px; animation: arLlama 2s ease-in-out infinite; cursor: pointer; }
+@keyframes arLlama { 50% { transform: translateX(-50%) translateY(-3px); } }
+.ar-mundo .chip-n .ar-corona { width: 13px; height: 9px; display: inline-block; vertical-align: -1px; }
+.ar-pj { z-index: 2; }
+.ar-pj .ar-pj-in { width: 100%; height: 100%; }
+.ar-pj.lejos .ar-pj-in svg * { fill: #0f1d22 !important; stroke: #0f1d22 !important; }
+.ar-pj.lejos .ar-pj-in { opacity: .55; }
+.ar-pj.abierta .ar-pj-in { animation: arCabecea 2.6s ease-in-out infinite; transform-origin: 50% 95%; }
+@keyframes arCabecea { 0%, 70%, 100% { transform: none; } 80% { transform: rotate(-5deg) translateY(-3px); } 90% { transform: rotate(3deg); } }
+.ar-pj .burb { position: absolute; top: -10px; right: -6px; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 12px; display: grid; place-items: center;
+  background: #f3f6ee; color: #1c2f38; border: 2px solid #16262c; font: 700 12px/1 var(--display, 'Fredoka'); box-shadow: 0 2px 0 #16262c; }
+.ar-pj .burb .ar-regalo { width: 15px; height: 15px; }
+.ar-pj.abierta .burb { background: #f2c66d; color: #2a2412; animation: arLate 1.4s ease-in-out infinite; }
+.ar-pj.hecha .burb { background: #67948f; color: #0f1d22; }
+.ar-pj.lejos .burb { background: #2c4d58; color: #a9bfb6; }
+@keyframes arLate { 50% { transform: scale(1.15); } }
+.ar-jefe .chip-n { background: #3a2b5c; border-color: #16262c; box-shadow: inset 0 1.5px 0 #5a4a80; color: #e2d6ff; }
+.ar-jefe.vencido .ar-pj-in { opacity: .8; }
+.ar-jefe.vencido .c-sube { display: none; }   /* vencido no ronca: las z se subían encima del cartel */
+.ar-mundo .fig .chip-n { z-index: 1; }
+.ar-jefe:not(.vencido) .ar-pj-in { animation: cFlota 3s ease-in-out infinite; }
+.ar-esp { position: absolute; z-index: 3; pointer-events: auto; border: 3px solid #16262c; border-radius: 14px; padding: 5px 9px 6px 7px; text-align: left; background: #3f666c; color: #e9f1ea; cursor: pointer;
+  box-shadow: inset 0 0 0 2px #67948f, inset 0 -4px 0 #2c4d58, 0 3px 0 #16262c; font-family: var(--texto-f, 'Nunito'); display: flex; gap: 7px; align-items: center; max-width: 190px; }
+.ar-esp .ar-cand { width: 18px; height: 22px; flex: none; }
+.ar-esp .ar-esp-play { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: #f2c66d; color: #2a2412; border: 2px solid #16262c; font-size: 10px; }
+.ar-esp b { display: block; font: 700 calc(12.5px * var(--letra, 1))/1.1 var(--display, 'Fredoka'); color: #f2c66d; }
+.ar-esp small { display: block; font: 800 calc(10.5px * var(--letra, 1))/1.3 var(--texto-f, 'Nunito'); color: #dfebd6; white-space: nowrap; }
+.ar-esp .ar-est { font-style: normal; white-space: nowrap; }
+.ar-esp .ar-est .ar-ico { width: 11px; height: 11px; vertical-align: -1px; margin-right: 1px; }
+.ar-esp .barrita { display: block; height: 5px; border-radius: 3px; background: #1c2f38; margin-top: 3px; overflow: hidden; width: 92px; }
+.ar-esp .barrita i { display: block; height: 100%; background: #f2c66d; }
+.ar-esp.abierto { background: #4c6b4a; box-shadow: inset 0 0 0 2px #7fa572, inset 0 -4px 0 #34502f, 0 3px 0 #16262c; }
+.ar-jugar { z-index: 5; transform: translateX(-50%); white-space: nowrap; border: 3px solid #1d2620; border-radius: 999px; padding: 6px 14px 7px; background: #f2c66d; color: #2a2412;
+  font: 700 calc(15px * var(--letra, 1))/1 var(--display, 'Fredoka'); box-shadow: inset 0 -3px 0 #c49a42, 0 3px 0 #1d2620; cursor: pointer; animation: arFlotaJ 2.4s ease-in-out infinite; }
+.ar-jugar.espera { opacity: 0; pointer-events: none; }
+@keyframes arFlotaJ { 50% { transform: translateX(-50%) translateY(-4px); } }
+/* regiones del Gran Ceibo (lab/regiones-ceibo.html, B): la llegada a una región y la regla de los niveles que repiten */
+.ar-jugar.con-regla { border-radius: 18px; padding: 5px 14px 6px; text-align: center; }
+.ar-jugar small { display: block; margin-top: 2px; font: 800 calc(10.5px * var(--letra, 1))/1.1 var(--texto-f, 'Nunito'); color: #5a3f12; }
+.ar-pastilla b .ar-ico, .ar-pastilla small .ar-ico { vertical-align: -2px; }
+.ar-llega { position: absolute; left: 0; right: 0; top: 22%; display: flex; justify-content: center; z-index: 8; pointer-events: none; }
+.ar-llega-caja { position: relative; min-width: 220px; max-width: 86%; text-align: center; padding: 30px 20px 12px; border-radius: 18px; background: #8a6a4c; border: 3px solid #16262c;
+  box-shadow: inset 0 0 0 4px var(--reg, #f2c66d), inset 0 -6px 0 #6b5038, 0 6px 0 #16262c; animation: arLlega 3.2s cubic-bezier(.3,1.4,.5,1) forwards; }
+.ar-llega-ico { position: absolute; left: 50%; top: -26px; width: 52px; height: 52px; margin-left: -26px; padding: 6px; border-radius: 50%; background: #2c4d58; border: 3px solid #16262c; box-sizing: border-box; }
+.ar-llega-caja small { display: block; font: 800 12px/1.2 var(--texto-f, 'Nunito'); color: #f3f6ee; text-transform: uppercase; letter-spacing: .08em; }
+.ar-llega-caja b { display: block; margin: 2px 0 3px; font: 700 24px/1.1 var(--display, 'Fredoka'); color: #f2c66d; text-shadow: 0 2px 0 #16262c; }
+.ar-llega-caja span { display: block; font: 700 11.5px/1.2 var(--texto-f, 'Nunito'); color: #dfebd6; }
+@keyframes arLlega { 0% { opacity: 0; transform: translateY(-14px) scale(.85); } 12%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) { .ar-llega-caja { animation: none; } }
+.ar-arriba { position: absolute; left: 0; right: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; z-index: 3; padding: 0 30px; }
+.ar-arriba .chip-n { position: static; transform: none; cursor: pointer; }
+
+/* HUD: atrás, pastilla de vidrio con la estación y las vidas */
+.ar-hud { position: absolute; left: 0; right: 0; top: 0; z-index: 8; display: flex; align-items: flex-start; gap: 8px; padding: calc(10px + env(safe-area-inset-top)) 10px 0 10px; pointer-events: none; }
+.ar-hud > * { pointer-events: auto; }
+.ar-atras { flex: none; width: 38px; height: 38px; border-radius: 50%; border: 3px solid #1d2620; background: #5f6e5c; color: #f3f6ee; font: 700 22px/1 var(--display, 'Fredoka'); display: grid; place-items: center; box-shadow: inset 0 -3px 0 #3a4639; cursor: pointer; padding: 0 0 3px; }
+.ar-vidrio { background: rgba(15,29,34,.95); border: 1.5px solid rgba(223,235,214,.3); border-radius: 16px; color: #e9f1ea; font: inherit; cursor: pointer; }
+.ar-pastilla { flex: 1; min-width: 0; padding: 6px 10px 7px; text-align: center; }
+.ar-pastilla b { display: block; font: 700 calc(15px * var(--letra, 1))/1.15 var(--display, 'Fredoka'); color: #f2c66d; white-space: nowrap; }
+.ar-pastilla small { display: block; font: 800 calc(11px * var(--letra, 1))/1.3 var(--texto-f, 'Nunito'); color: #dfebd6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ar-ico { width: 1.05em; height: 1.05em; display: inline-block; vertical-align: -.16em; }
+.ar-vidas { flex: none; padding: 6px 8px; text-align: center; min-width: 78px; }
+.ar-corazones { display: flex; justify-content: center; align-items: center; gap: 1px; }
+.ar-corazones .ic { width: 19px; height: 19px; }
+.ar-infinito { font: 700 18px/1 var(--display, 'Fredoka'); color: #f2c66d; margin-left: 3px; }
+.ar-vidas small { display: block; margin: 2px 0 0; font: 800 calc(10px * var(--letra, 1)) var(--texto-f, 'Nunito'); color: #a9bfb6; white-space: nowrap; }
+.ar-regla { position: absolute; left: 5px; top: calc(70px + env(safe-area-inset-top)); bottom: calc(96px + env(safe-area-inset-bottom)); width: 14px; z-index: 7; border-radius: 8px; background: rgba(15,29,34,.6); border: 1.5px solid rgba(223,235,214,.25); cursor: pointer; }
+.ar-regla .tramo { position: absolute; left: 2px; right: 2px; border-radius: 4px; }
+.ar-regla .ventana { position: absolute; left: -3px; right: -3px; border: 2px solid rgba(243,246,238,.8); border-radius: 6px; pointer-events: none; min-height: 6px; }
+.ar-regla .marca { position: absolute; left: 50%; transform: translate(-50%, 50%); border-radius: 50%; border: 2px solid #16262c; pointer-events: none; }
+.ar-regla .marca.yo { width: 14px; height: 14px; background: #f2c66d; z-index: 2; }
+.ar-regla .marca.am { width: 9px; height: 9px; background: #dfebd6; }
+.ar-volver { position: absolute; right: 12px; bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 8; border: 3px solid #1d2620; border-radius: 999px; padding: 7px 13px 8px; background: #4c5a4b; color: #f3f6ee;
+  font: 700 calc(13px * var(--letra, 1)) var(--display, 'Fredoka'); box-shadow: inset 0 2px 0 #5f6e5c, 0 3px 0 #1d2620; cursor: pointer; transition: opacity .25s, transform .25s; }
+.ar-volver.oculto { display: block; opacity: 0; transform: translateY(8px); pointer-events: none; }
+.ar-volver.izq { right: auto; left: 28px; }   /* abajo a la derecha había un nivel (el jefe de arriba de todo) */
+@media (prefers-reduced-motion: reduce) { .ar-mundo *, .ar-sil .ar-sil-in, .ar-jugar, .ar-pj .ar-pj-in { animation: none !important; } }
+
+/* carteles del Gran Ceibo (modales) */
+.ar-modal-fig { width: 96px; height: 96px; margin: 0 auto 4px; }
+.ar-modal-fig svg { width: 100%; height: 100%; overflow: visible; }
+.ar-modal-fig.sombra svg * { fill: #0f1d22 !important; stroke: #0f1d22 !important; }
+.ar-modal-fig.sombra { opacity: .6; }
+.ar-reloj-vida { font: 700 calc(26px * var(--letra, 1))/1 var(--display); color: var(--oro, #f2c66d); margin: 6px 0 2px; }
+.ar-vidas-modal { display: flex; justify-content: center; gap: 4px; margin: 4px 0; }
+.ar-vidas-modal .ic { width: 30px; height: 30px; }
+.ar-premio { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 999px; background: rgba(242,198,109,.15); border: 2px solid var(--oro, #f2c66d); color: #fff1bf; font: 700 calc(15px * var(--letra, 1)) var(--display); margin: 6px 0; }
+.ar-premio .ic { width: 22px; height: 22px; }
+.ar-cambio-est { font: 700 calc(13px * var(--letra, 1)) var(--display); color: #dfebd6; letter-spacing: 1px; }
+.ar-cambio-est .ar-ico { width: 1.3em; height: 1.3em; }
+.resumen-nivel-botones { display: flex; flex-direction: column; gap: 8px; }
+.hud-infinito { font: 700 calc(16px * var(--letra, 1))/1 var(--display); color: var(--oro, #f2c66d); margin-left: 3px; vertical-align: middle; }
+/* resumen de un nivel del Gran Ceibo: compacto, para que "Seguir al nivel" se vea sin scrollear en 360x640 */
+.modal-caja:has(.ar-resumen) .modal-silabo { width: 64px; }
+.modal-caja:has(.ar-resumen) .estrellas-meta { font-size: calc(13px * var(--letra, 1)); margin: 2px 0; line-height: 1.3; }
+.modal-caja:has(.ar-resumen) .resumen-piso { gap: 4px; }
+.modal-caja:has(.ar-resumen) .resumen-piso li { padding: 4px 10px; font-size: calc(13px * var(--letra, 1)); }
+@media (max-height: 700px) { .modal-caja:has(.ar-resumen) .modal-silabo { display: none; } }
+
+/* ------------------------------------------------------------ práctica A y archivo B (lab/practica-archivo.html) */
+/* el récord de cada largo (con el reloj elegido) debajo de "letras" */
+#p-practica .opciones-largo .largo-rec { display: block; margin-top: 2px; font: 700 calc(11px * var(--letra, 1)) var(--display); color: var(--oro); white-space: nowrap; }
+#p-practica .opciones-largo .largo-rec:empty { display: none; }
+#p-practica .opciones-largo .btn-grande.sel .largo-rec { color: var(--oro); }
+/* lo que cuesta cada poder en la práctica */
+.practica-poderes { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; justify-content: center; margin: 8px 0 0; padding: 7px 10px; border-radius: 14px; background: rgba(15,29,34,.55); font: 700 calc(12px * var(--letra, 1)) var(--display); color: #dfebd6; }
+.practica-poderes .pp { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.practica-poderes .pp .ic { width: 20px; height: 20px; }
+.practica-poderes .pp em { font-style: normal; color: var(--oro); display: inline-flex; align-items: center; gap: 2px; }
+.practica-poderes .pp em.gratis { color: #b6e3a1; }
+.practica-poderes .pp em .ic { width: 15px; height: 15px; }
+.practica-poderes .nota { flex-basis: 100%; text-align: center; font: 600 calc(11.5px * var(--letra, 1)) var(--texto-f); color: #a9bfb6; }
+.practica-poderes .chip-pase { margin: 2px auto 0; }
+/* QA 17/12/2026: el texto de arriba quedaba sobre la luna y los libros (casi no se leía, peor en PT): va sobre una placa */
+#p-practica > .texto { background: rgba(15,29,34,.92); border-radius: 14px; padding: 8px 12px; color: #e3ece0; }
+/* la cinta del récord en el resultado: encima de la placa, sin mover nada (la pantalla no puede crecer) */
+.res-record { position: absolute; left: 50%; top: -16px; transform: translateX(-50%) rotate(-2deg); z-index: 2; max-width: 92%; text-align: center; white-space: nowrap;
+  background: var(--coral, #e8907a); color: #2b120c; border: 3px solid var(--borde-m); border-radius: 10px; padding: 1px 12px 2px; box-shadow: 0 3px 0 var(--borde-m); animation: cinta-record .5s var(--suave) .6s backwards; }
+@keyframes cinta-record { from { opacity: 0; transform: translateX(-50%) translateY(10px) rotate(-2deg) scale(.8); } }
+.res-record b { display: block; font: 700 calc(15px * var(--letra, 1)) var(--display); }
+.res-record small { display: block; font: 700 calc(11px * var(--letra, 1)) var(--texto-f); opacity: .85; }
+.res-record.primera { background: var(--oro); color: #2a2412; }
+.res-record.oculto { display: none; }
+/* llaves */
+.archivo-llaves { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; margin: 4px 0 8px; }
+.archivo-llaves .chip-llaves { display: inline-flex; gap: 5px; align-items: center; background: var(--madera); border: 3px solid var(--borde-m); border-radius: 999px; padding: 2px 12px; font: 700 calc(14px * var(--letra, 1)) var(--display); color: #f3f6ee; box-shadow: inset 0 2px 0 var(--madera-hi); }
+.archivo-llaves .chip-llaves .ic { width: 20px; height: 20px; }
+.archivo-llaves .como { background: none; border: 0; color: var(--bronce-hi); font: 800 calc(13px * var(--letra, 1)) var(--texto-f); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 4px 6px; }
+.archivo-fila span small.con-llave { display: flex; align-items: center; gap: 3px; white-space: nowrap; color: var(--oro); font-size: calc(11px * var(--letra, 1)); }
+.archivo-fila span small.con-llave .ic { width: 16px; height: 16px; flex: none; }
+#modal-caja .fila.fila-columna { flex-direction: column; align-items: stretch; }
+#modal-caja .fila.fila-columna { gap: 8px; }
+#modal-caja .fila.fila-columna .btn { width: 100%; min-height: 46px; padding: 8px 8px 11px; }
+.archivo-pase { margin-top: 4px; }
+.llaves-modal { display: flex; justify-content: center; gap: 4px; margin: 2px 0 8px; }
+.llaves-modal .ic { width: 28px; height: 28px; }
+.llaves-modal .ic.vacia { opacity: .3; }
+.nov-iconos { gap: 14px; margin: 4px 0 10px; }
+.nov-iconos .ic { width: 44px; height: 44px; }
+.llaves-formas { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; text-align: left; }
+.llaves-formas li { display: flex; gap: 8px; align-items: center; font-weight: 600; font-size: calc(14px * var(--letra, 1)); line-height: 1.3; }
+.llaves-formas li .ic { width: 24px; height: 24px; flex: none; }
 /* ---------- v2.64.8 · Navidad (lab/navidad.html, B + regalitos): el trineo que cruza el cielo y el acebo del botón */
 .esc-trineo { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; }
 .esc-trineo svg { display: block; width: 100%; height: auto; overflow: visible; }
@@ -1905,3 +2238,12 @@ body.jugando .esc-trineo, body.jugando .esc-chispa { display: none; }
 .btn-desafio { position: relative; }
 .btn-desafio .acebo { display: none; position: absolute; right: -8px; top: -14px; width: 46px; height: 40px; pointer-events: none; transform: rotate(12deg); }
 body.temporada-fiestas .btn-desafio .acebo { display: block; }
+/* QA 17/12/2026: las tarjetas cerradas del archivo eran semitransparentes y se veía el fondo a través: ahora son macizas */
+.archivo-fila, .archivo-fila.bloqueado { background: #18252a; opacity: 1; }
+.archivo-fila.bloqueado span, .archivo-fila.bloqueado b { opacity: 1; }
+.archivo-fila.bloqueado b { color: #c9a95c; }
+/* QA 17/12/2026: en 360×640 la hoja de Retar no entraba y quedaba corrida (título y × cortados arriba) */
+.modal-caja.hoja-retar { overflow-anchor: none; }
+@media (max-height: 700px) { .hr-lista { max-height: 24vh; max-height: 24dvh; } .hoja-retar h3 { margin-bottom: 2px; } .modal-caja p.hr-ayuda { margin-bottom: 6px; } }
+/* QA 17/12/2026: en Amigos, "Quitar" quedaba a distinta altura según el largo del nombre: el nombre ocupa lo que sobra */
+.mis-amigos-fila span { flex: 1; white-space: nowrap; }

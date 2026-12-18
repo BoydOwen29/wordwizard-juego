@@ -102,11 +102,17 @@
     return fetch(`${CONFIG.url}/rest/v1/${ruta}`, Object.assign({}, opciones, { headers: Object.assign(h, opciones && opciones.headers) }));
   }
 
+  /**
+   * El nombre del ranking, al día. Devuelve 'ok' | 'espera' (la base pone un ritmo para cambiar el nombre: 1 por semana,
+   * migración 20261217120000_arbol_social.sql; queda pendiente y se vuelve a mandar con cada partida) | 'error'.
+   */
   async function asegurarNombre(clave, s, nombre) {
     const publico = nombrePublico(nombre, s.id);
-    if (s.nombre === publico) return;
+    if (s.nombre === publico) return 'ok';
     const res = await rest('perfiles?on_conflict=id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify({ nombre: publico }) }, s);
-    if (res.ok) { s.nombre = publico; guardarSesion(clave, s); }
+    if (res.ok) { s.nombre = publico; guardarSesion(clave, s); return 'ok'; }
+    const txt = await res.text().catch(() => '');
+    return /nombre_espera/.test(txt) ? 'espera' : 'error';
   }
 
   // ------------------------------------------------------------ envíos (con cola si no hay señal)

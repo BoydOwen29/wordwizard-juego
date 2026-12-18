@@ -23,7 +23,9 @@
       arcade: { mejorPuntaje: 0, mejorPiso: 0, partidas: 0, jefes: 0, historial: [], checkpoint: 0 },
       subida: null,         // subida a la Torre guardada para seguirla otro día (piso, vidas, puntaje…)
       torre: { primera: {}, checkpoint: 0 },   // Torre Arcana de 20 pisos (v2.43): puntos de la primera vez en cada piso
-      practica: { partidas: 0 },
+      practica: { partidas: 0, records: {} },   // records: '8r' (8 letras, 3 minutos) / '8s' (sin fin) → mejores puntos
+      // llaves del archivo (lab/practica-archivo.html, B): un libro de lo ganado y lo abierto; el saldo sale de ahí
+      llaves: { ganadas: {}, abiertos: {} },
       logros: {},
       stats: { palabras: 0, partidas: 0, completas: 0, mejorLargo: 0, mejorCombo: 0, monedasTotales: 20, porLargo: {}, mejorPalabra: '', puntos: 0, misiones: 0, segundos: 0, mejoresPalabras: [] },
       inventario: { tiempo: 1, pista: 2, ojo: 0, escudo: 0, vela: 0 },
@@ -61,9 +63,9 @@
   const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const copia = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
   const esObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
-  const MAXIMO = /^(mejor|nivel$|checkpoint$|totalPuntos$|total$|pct$)/;
+  const MAXIMO = /^(mejor|nivel$|checkpoint$|totalPuntos$|total$|pct$|nombreCambios$)/;
   // cosas que valen enteras (una partida a medias, las misiones del día, un día del diario): si las dos cambiaron, la de acá
-  const ENTERO = /^(enCurso|subida|misiones|ajustes|torreHoy|practicasHoy|ventas|\d)/;
+  const ENTERO = /^(enCurso|subida|misiones|ajustes|torreHoy|practicasHoy|ventas|etiqueta$|\d)/;
   /**
    * Las cosas "del día" (misiones, prácticas y monedas de la Torre de hoy): si los dos lados son del mismo día se suman
    * lo hecho en cada uno; si no, queda el día más nuevo. Antes valía entera la de acá y un dispositivo que abría el
@@ -86,7 +88,33 @@
     return out;
   }
   const DEL_DIA = /^(misiones|torreHoy|practicasHoy)$/;
+  /**
+   * Llaves del archivo. No se guarda un saldo (sumar o tomar el mayor duplicaría o perdería llaves), sino un libro:
+   *   ganadas   { 'd2026-12-17': 1 (el desafío del día), 'v2026-12-17': 1..2 (videos de ese día), 'm<id>': 1 (compradas) }
+   *   abiertos  { '52': '2026-12-17' }: cada desafío abierto con una llave (el día en que se abrió)
+   * y el saldo es lo ganado menos lo abierto. Al juntar dos dispositivos: de cada ganancia, la mayor (el mismo desafío
+   * del día jugado en los dos lados da UNA llave, no dos; dos videos acá y uno allá ese día son dos); las compras
+   * tienen id propio, así que se suman las de los dos lados (las monedas ya se descontaron en cada uno); los abiertos
+   * se unen. Si los dos abrieron el mismo desafío sin sincronizar, queda abierto una vez y se gastó una sola llave:
+   * el error, si lo hay, es a favor del jugador.
+   */
+  function juntarLlaves(l, n) {
+    const a = esObj(l) ? l : {}, z = esObj(n) ? n : {};
+    const out = { ganadas: {}, abiertos: {} };
+    for (const lado of [a, z]) {
+      for (const [c, v] of Object.entries(esObj(lado.ganadas) ? lado.ganadas : {})) out.ganadas[c] = Math.max(Number(out.ganadas[c]) || 0, Number(v) || 0);
+      for (const [c, v] of Object.entries(esObj(lado.abiertos) ? lado.abiertos : {})) if (!out.abiertos[c] || String(v) < String(out.abiertos[c])) out.abiertos[c] = v;
+    }
+    return out;
+  }
   function juntar(b, l, n, k) {
+    if (k === 'llaves' && (esObj(l) || esObj(n))) return juntarLlaves(l, n);
+    // récords de la práctica (por largo y reloj): el mejor de cada lado, nunca se suman
+    if (k === 'records' && (esObj(l) || esObj(n))) {
+      const out = copia(esObj(n) ? n : {});
+      for (const [c, v] of Object.entries(esObj(l) ? l : {})) out[c] = Math.max(Number(out[c]) || 0, Number(v) || 0);
+      return out;
+    }
     if (DEL_DIA.test(k) && !igual(l, n)) { const d = delDia(l, n, k); if (d) return d; }
     // estrellas de cada piso (v2.55): queda la mejor de cada lado, nunca se suman
     if (k === 'estrellas' && (esObj(l) || esObj(n))) {
@@ -132,6 +160,23 @@
     p.ultimoDiario = deNube ? nube.ultimoDiario : local.ultimoDiario;
     p.mejorRacha = Math.max(p.racha || 0, local.mejorRacha || 0, nube.mejorRacha || 0);
     if (window.WW && window.WW.nivelPorXp) p.nivel = window.WW.nivelPorXp(p.xp);
+    // el Gran Ceibo tiene sus propias reglas (game/js/arbol.js): el nivel más alto, la mejor estrella de cada nivel y
+    // los puntos de la primera vez; las vidas y el último anuncio son de este dispositivo. Si un lado venía de una
+    // versión sin árbol, se migra la Torre ya juntada.
+    const A = window.WWArbol;
+    if (A && (local.arbol || nube.arbol)) {
+      p.arbol = A.fusionar(local.arbol, nube.arbol);
+      // la novedad del Gran Ceibo (v3) es para el que ya jugaba. deAntes se decide al migrar, y en un dispositivo nuevo eso
+      // pasa antes de sincronizar (con un perfil vacío): si el otro lado viene de una versión sin árbol y ahí jugaba,
+      // jugaba de antes. Un lado sin árbol nunca vio el árbol: sus partidas son de antes. Si acá se había salteado la
+      // novedad por mago nuevo (vistos.nov3 = 'nuevo') y ningún lado la vio de verdad, sale una vez.
+      const jugo = (o) => !!(o && !o.arbol && ((o.stats && o.stats.partidas > 0) || (o.arcade && o.arcade.partidas > 0) || Object.keys((o.torre && o.torre.primera) || {}).length));
+      if (!p.arbol.deAntes && (jugo(local) || jugo(nube))) p.arbol.deAntes = true;
+      const vio = (o) => !!(o && o.vistos && o.vistos.nov3 === true);
+      if (vio(local) || vio(nube)) p.vistos = Object.assign({}, p.vistos, { nov3: true });   // vista de verdad en un lado: vista
+      else if (p.arbol.deAntes && p.vistos && p.vistos.nov3) { p.vistos = Object.assign({}, p.vistos); delete p.vistos.nov3; }
+      A.migrarTodos(p);
+    }
     return p;
   }
 
@@ -153,7 +198,7 @@
       const base = perfilNuevo(n);
       this.perfil = Object.assign(base, todos[n]);
       // completar campos nuevos de versiones viejas
-      for (const k of ['arcade', 'torre', 'practica', 'stats', 'inventario', 'ajustes']) {
+      for (const k of ['arcade', 'torre', 'practica', 'stats', 'inventario', 'ajustes', 'llaves']) {
         this.perfil[k] = Object.assign(perfilNuevo(n)[k], this.perfil[k] || {});
       }
       actualMem = n;
@@ -236,6 +281,55 @@
       if (n > 0) p.stats.monedasTotales += n;
     },
 
+    // ------------------------------------------------ llaves del archivo (ver juntarLlaves)
+    /** Llaves para usar: lo ganado menos los desafíos abiertos con llave. */
+    llaves(p) {
+      const L = (p || this.perfil || {}).llaves || {};
+      const g = Object.values(L.ganadas || {}).reduce((a, v) => a + (Number(v) || 0), 0);
+      return Math.max(0, g - Object.keys(L.abiertos || {}).length);
+    },
+    /** Llaves que ya dieron los videos el día `hoy`. */
+    llavesVideo(hoy) { const L = this.perfil.llaves || {}; return Number((L.ganadas || {})['v' + hoy]) || 0; },
+    /**
+     * Suma una llave: 'diario' (una por día, la primera vez que se termina el desafío), 'video' (hasta `topeVideo` por
+     * día) o 'compra'. Con `max` llaves guardadas no suma. Devuelve true si la sumó.
+     */
+    ganarLlave(tipo, hoy, o) {
+      const p = this.perfil, opc = o || {};
+      p.llaves = p.llaves || { ganadas: {}, abiertos: {} };
+      const g = p.llaves.ganadas = p.llaves.ganadas || {};
+      if (opc.max && this.llaves(p) >= opc.max) return false;
+      if (tipo === 'diario') { if (g['d' + hoy]) return false; g['d' + hoy] = 1; return true; }
+      if (tipo === 'video') { const v = Number(g['v' + hoy]) || 0; if (v >= (opc.topeVideo || 2)) return false; g['v' + hoy] = v + 1; return true; }
+      if (tipo === 'compra') { g['m' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)] = 1; return true; }
+      return false;
+    },
+    /** ¿Ese desafío del archivo ya se abrió con una llave? */
+    archivoAbierto(n) { const L = this.perfil.llaves || {}; return !!(L.abiertos && L.abiertos[n]); },
+    /** Abre el desafío `n` del archivo con una llave (queda abierto para siempre). Devuelve true si se pudo. */
+    abrirConLlave(n, hoy) {
+      const p = this.perfil;
+      if (this.archivoAbierto(n)) return true;
+      if (this.llaves(p) <= 0) return false;
+      p.llaves.abiertos = p.llaves.abiertos || {};
+      p.llaves.abiertos[n] = hoy;
+      return true;
+    },
+
+    // ------------------------------------------------ récords de la práctica
+    /** Clave del récord: largo + 'r' (3 minutos) o 's' (sin fin). */
+    claveRecord(largo, reloj) { return String(largo) + (reloj ? 'r' : 's'); },
+    record(largo, reloj) { const r = (this.perfil.practica || {}).records || {}; return Number(r[this.claveRecord(largo, reloj)]) || 0; },
+    /** Anota los puntos de una práctica; devuelve el récord anterior si lo superó (0 si era el primero), o null. */
+    anotarRecord(largo, reloj, puntos) {
+      const pr = this.perfil.practica = this.perfil.practica || { partidas: 0 };
+      pr.records = pr.records || {};
+      const k = this.claveRecord(largo, reloj), antes = Number(pr.records[k]) || 0;
+      if (!(puntos > antes)) return null;
+      pr.records[k] = puntos;
+      return antes;
+    },
+
     /** Actualiza la racha con un diario jugado en `fecha`. */
     /** Días sin jugar entre el último diario y `fecha` (sin contar ninguno de los dos). */
     diasPerdidos(fecha) {
@@ -303,6 +397,13 @@
         // misiones generadas con una versión sin temporadas: se suma la de temporada sin tocar las otras
         const extra = window.WW.misionesDelDia(new Date(fechaHoy + 'T12:00:00')).find((x) => x.temporada);
         if (extra) p.misiones.lista.push(extra);
+      }
+      // v2.70: la misión de la Torre ("llegá al piso N") pasó a ser del Gran Ceibo ("pasá N niveles"); la de hoy se reescribe
+      const pl = (window.WW.PLANTILLAS_MISIONES || []).find((x) => x.id === 'piso');
+      for (const x of p.misiones.lista) {
+        if (!pl || x.id !== 'piso' || x.texto === pl.texto(x.meta)) continue;
+        x.texto = pl.texto(x.meta); x.icono = pl.icono;
+        if (!x.hecha) x.progreso = 0;
       }
       return p.misiones;
     },

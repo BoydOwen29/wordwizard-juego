@@ -148,6 +148,28 @@
       const t = this.ctx.currentTime, b = 1400 + Math.random() * 400;
       this._nota(b, t, 0.08, 'triangle', 0.035); this._nota(b * 1.5, t + 0.05, 0.1, 'triangle', 0.03);
     },
+    // ---- cosas del Gran Ceibo que se tocan (mapa-arbol.js): igual de suaves
+    /** Pichones del nido: pío-pío. */
+    pio() {
+      if (!this.sonido || !this.ctx) return;
+      const t = this.ctx.currentTime;
+      this._nota(2300, t, 0.07, 'sine', 0.05, null, 2900); this._nota(2400, t + 0.12, 0.08, 'sine', 0.05, null, 3100);
+    },
+    /** Copa sacudida: un susurro de hojas. */
+    hojas() {
+      if (!this.sonido || !this.ctx || !this._ruido) return;
+      const t = this.ctx.currentTime;
+      const s = this.ctx.createBufferSource(); s.buffer = this._ruido; s.loop = true;
+      const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(3200, t); f.frequency.exponentialRampToValueAtTime(1800, t + 0.4); f.Q.value = 0.8;
+      const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.07, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+      s.connect(f); f.connect(g); g.connect(this._ganMaster); s.start(t, Math.random()); s.stop(t + 0.5);
+    },
+    /** Nube que llueve un poquito: tres gotitas. */
+    gotas() {
+      if (!this.sonido || !this.ctx) return;
+      const t = this.ctx.currentTime;
+      [0, 0.11, 0.25].forEach((d, i) => this._nota(1500 - i * 220, t + d, 0.06, 'sine', 0.045, null, 700 - i * 80));
+    },
     /** Mariposas del conjuro de Silabo. */
     conjuro() { this._secuencia([784, 1047, 1319, 1568, 2093], 'triangle', 0.08, 0.06); },
     click() { if (this.sonido && this.ctx) this._nota(660, this.ctx.currentTime, 0.04, 'triangle', 0.1); },

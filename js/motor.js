@@ -269,7 +269,8 @@
     { id: 'largas', texto: (m) => `Encontrá ${m} palabras de 5+ letras`, metas: [3, 5, 8], evento: 'larga', icono: '📏' },
     { id: 'completa', texto: () => 'Armá una palabra base entera', metas: [1], evento: 'completa', icono: '💎' },
     { id: 'diario', texto: () => 'Jugá el desafío diario', metas: [1], evento: 'diario', icono: '📅' },
-    { id: 'piso', texto: (m) => `Llegá al piso ${m} de la Torre`, metas: [3, 5], evento: 'piso', icono: '🗼', maximo: true },
+    // v2.70: el Gran Ceibo reemplaza a la Torre. Mismo id y evento; el progreso es cuántos niveles pasaste hoy (máximo).
+    { id: 'piso', texto: (m) => `Pasá ${m} niveles del Gran Ceibo`, metas: [3, 5], evento: 'piso', icono: '🌳', maximo: true },
     { id: 'combo', texto: (m) => `Hacé un combo de ${m}`, metas: [4, 6], evento: 'combo', icono: '🔥', maximo: true },
     { id: 'practica', texto: () => 'Jugá una práctica', metas: [1], evento: 'practica', icono: '🧘' },
     { id: 'puntos', texto: (m) => `Sumá ${m} puntos hoy`, metas: [100, 200, 350], evento: 'puntos', icono: '⭐' },

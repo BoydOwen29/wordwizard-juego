@@ -4,6 +4,9 @@
  */
 (function () {
   'use strict';
+  /** El último nivel pasado del Gran Ceibo (0 si todavía no subió). */
+  // el más alto de los árboles (cada idioma tiene el suyo; los logros son del mago)
+  const nivelArbol = (p) => (window.WWArbol && WWArbol.nivelMax ? WWArbol.nivelMax(p) : Number(p && p.arbol && p.arbol.nivel) || 0);
 
   const LOGROS = [
     { id: 'primera', icono: '🪄', nombre: 'Primer hechizo', desc: 'Encontrá tu primera palabra.', cond: (p) => p.stats.palabras >= 1 },
@@ -27,11 +30,16 @@
     { id: 'mago', icono: '🧙', nombre: 'Mago de verdad', desc: 'Llegá a rango Mago en un desafío diario.', cond: (p) => Object.values(p.diarios).some((d) => d.pct >= 28) },
     { id: 'archimago', icono: '⚡', nombre: 'Archimago', desc: 'Llegá a rango Archimago en un desafío diario.', cond: (p) => Object.values(p.diarios).some((d) => d.pct >= 40) },
     { id: 'leyenda', icono: '🌟', nombre: 'Leyenda', desc: 'Llegá a rango Leyenda en un desafío diario.', cond: (p) => Object.values(p.diarios).some((d) => d.pct >= 60) },
-    { id: 'piso5', icono: '🗼', nombre: 'Quinto piso', desc: 'Llegá al piso 5 de la Torre Arcana.', cond: (p) => p.arcade.mejorPiso >= 5 },
-    { id: 'piso10', icono: '🏰', nombre: 'Décimo piso', desc: 'Llegá al piso 10 de la Torre Arcana.', cond: (p) => p.arcade.mejorPiso >= 10 },
-    { id: 'piso20', icono: '🌌', nombre: 'Tocar el cielo', desc: 'Llegá al piso 20 de la Torre Arcana.', cond: (p) => p.arcade.mejorPiso >= 20 },
-    { id: 'jefe1', icono: '⚔️', nombre: 'Cazajefes', desc: 'Vencé a un jefe de la Torre.', cond: (p) => (p.arcade.jefes || 0) >= 1 },
-    { id: 'jefe3', icono: '🛡️', nombre: 'Azote de la Torre', desc: 'Vencé a 3 jefes de la Torre.', cond: (p) => (p.arcade.jefes || 0) >= 3 },
+    // v2.70: la Torre se volvió el Gran Ceibo. Los logros siguen con su id (los que ya los tienen, los conservan) y se
+    // alcanzan con los niveles del árbol: piso k de la Torre = nivel k del árbol (migrarTorre) y un jefe cada 30 niveles.
+    { id: 'piso5', icono: '🗼', nombre: 'Primera rama', desc: 'Pasá el nivel 5 del Gran Ceibo.', cond: (p) => p.arcade.mejorPiso >= 5 || nivelArbol(p) >= 5 },
+    { id: 'piso10', icono: '🏰', nombre: 'Décimo nivel', desc: 'Pasá el nivel 10 del Gran Ceibo.', cond: (p) => p.arcade.mejorPiso >= 10 || nivelArbol(p) >= 10 },
+    { id: 'piso20', icono: '🌌', nombre: 'Tocar el cielo', desc: 'Pasá el nivel 20 del Gran Ceibo.', cond: (p) => p.arcade.mejorPiso >= 20 || nivelArbol(p) >= 20 },
+    { id: 'arbol120', icono: '🍂', nombre: 'Las cuatro estaciones', desc: 'Pasá el nivel 120 del Gran Ceibo: un año entero en el árbol.', cond: (p) => nivelArbol(p) >= 120 },
+    { id: 'arbol300', icono: '🍃', nombre: 'Hoja de oro', desc: 'Pasá el nivel 300 del Gran Ceibo.', cond: (p) => nivelArbol(p) >= 300 },
+    { id: 'arbol500', icono: '🌳', nombre: 'El Gran Ceibo', desc: 'Pasá el nivel 500: el árbol entero en flor.', cond: (p) => nivelArbol(p) >= 500 },
+    { id: 'jefe1', icono: '⚔️', nombre: 'Cazajefes', desc: 'Vencé a un jefe del Gran Ceibo.', cond: (p) => (p.arcade.jefes || 0) >= 1 || nivelArbol(p) >= 30 },
+    { id: 'jefe3', icono: '🛡️', nombre: 'Azote de los jefes', desc: 'Vencé a 3 jefes del Gran Ceibo.', cond: (p) => (p.arcade.jefes || 0) >= 3 || nivelArbol(p) >= 90 },
     { id: 'nivel5', icono: '⭐', nombre: 'Nivel 5', desc: 'Alcanzá el nivel 5 de mago.', cond: (p) => p.nivel >= 5 },
     { id: 'nivel10', icono: '🌠', nombre: 'Nivel 10', desc: 'Alcanzá el nivel 10 de mago.', cond: (p) => p.nivel >= 10 },
     { id: 'nivel20', icono: '💫', nombre: 'Nivel 20', desc: 'Alcanzá el nivel 20 de mago.', cond: (p) => p.nivel >= 20 },
