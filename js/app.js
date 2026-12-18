@@ -66,7 +66,7 @@
   const $ = (id) => document.getElementById(id);
 
   const CONFIG = {
-    version: '2.71.0',
+    version: '2.71.1',
     diario: { tiempo: 180 },
     arcade: { tiempo: 75, tiempoJefe: 110, vidas: 3 },
     monedasEstrella: 3,   // v2.55: cada estrella nueva de un piso (Torre y capítulos), dentro del tope diario de la Torre
@@ -192,7 +192,7 @@
       try {
         if (new URLSearchParams(location.search).get('tester') === 'bosque') {
           localStorage.setItem('ww.tester', '1'); history.replaceState(null, '', location.pathname);
-          setTimeout(() => this.toast(`🧪 Modo tester: ${CONFIG.practicasTester} partidas libres por día. ¡Gracias por probar!`), 2500);
+          setTimeout(() => this.toast(T('🧪 Modo tester: {n} partidas libres por día. ¡Gracias por probar!', { n: CONFIG.practicasTester })), 2500);
         }
       } catch (e) { /* sin almacenamiento */ }
       WWIconos.pintar();
@@ -1208,7 +1208,7 @@
           return;
         }
         Audio.click();
-        $('mis-cosas-nota').innerHTML = `<b>${esc(v.nombre)}</b>: ${v.especial ? 'se consigue en la tienda.' : `llega solo en el nivel ${v.nivel}, o lo adelantás con monedas.`} <a href="#" id="mis-cosas-ver">Ver en la tienda ›</a>`;
+        $('mis-cosas-nota').innerHTML = `<b>${esc(v.nombre)}</b>: <span>${esc(v.especial ? T('se consigue en la tienda.') : T('llega solo en el nivel {n}, o lo adelantás con monedas.', { n: v.nivel }))}</span> <a href="#" id="mis-cosas-ver">Ver en la tienda ›</a>`;
         $('mis-cosas-ver').addEventListener('click', (e) => { e.preventDefault(); this.verEnTienda(k); });
       }));
     },
@@ -2232,7 +2232,7 @@
       else if (w.length >= 6) { Audio.acierto(w.length); this.globo(`${azar(MENSAJES.largo)} +${pts}`, 'wow'); this.magos.juego.animar('cast', 900); }
       else { Audio.acierto(w.length); this.globo(`${azar(MENSAJES.ok)} +${pts}`, 'ok'); this.magos.juego.animar('cast', 600); }
       if (pa.combo >= 3 && !revelada) {
-        const c = $('combo'); c.textContent = `COMBO x${pa.combo}` + (mult > 1 ? ` · ×${String(mult).replace('.', ',')}` : ''); c.classList.toggle('fuego', pa.combo >= 5);
+        const c = $('combo'); c.textContent = `COMBO x${pa.combo}` + (mult > 1 ? ` · ×${(IDIOMA_DATOS === 'en' ? String(mult) : String(mult).replace('.', ','))}` : ''); c.classList.toggle('fuego', pa.combo >= 5);
         c.classList.remove('pum'); void c.offsetWidth; c.classList.add('pum'); Audio.combo(pa.combo);
       }
       this.flotante(`+${pts}`);
