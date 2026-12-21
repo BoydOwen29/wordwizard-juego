@@ -49,6 +49,7 @@
   /** Datos para el texto del aviso (los lee sw.js): idioma, racha y último día jugado. */
   async function guardarDatos(extra) {
     const d = Object.assign(leer().datos || {}, extra || {}, { idioma: idioma() });
+    if (d.vidasEn && Date.now() - d.vidasEn > 2 * 3600e3) { delete d.vidasEn; delete d.vidasNivel; }   // el aviso de vidas ya pasó
     const r = leer(); r.datos = d; escribir(r);
     try { const c = await caches.open('ww-recordatorio'); await c.put('./recordatorio.json', new Response(JSON.stringify(d), { headers: { 'Content-Type': 'application/json' } })); } catch (e) { /* sin caché */ }
   }
@@ -87,11 +88,42 @@
     try { const sub = await suscripcion(false); if (sub) await rpc('push_jugo', { p_endpoint: sub.endpoint, p_fecha: fecha }); } catch (e) { /* nada */ }
   }
 
+  /**
+   * v2.72 (lab/retencion-arbol.html, E): "Avisame cuando vuelvan las vidas". Usa el mismo push que el recordatorio, pero
+   * no prende el diario (push_vidas entra con diario = false si no lo tenía). `cuando` en ms; `nivel` va en el texto.
+   * Devuelve 'ok', 'denegado', 'instalar' o 'error'. Llamar desde un toque.
+   */
+  async function avisarVidas(cuando, nivel) {
+    if (!disponible()) return 'error';
+    if (pideInstalar()) return 'instalar';
+    const permiso = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+    if (permiso !== 'granted') return 'denegado';
+    try {
+      const sub = await suscripcion(true);
+      const zona = (Intl.DateTimeFormat().resolvedOptions().timeZone) || '';
+      const ok = await rpc('push_vidas', { p_endpoint: sub.endpoint, p_zona: zona, p_idioma: idioma(), p_cuando: new Date(cuando).toISOString() });
+      if (!ok) return 'error';
+      await guardarDatos({ vidasEn: cuando, vidasNivel: nivel });
+      return 'ok';
+    } catch (e) { return 'error'; }
+  }
+  /** El aviso de vidas que todavía no llegó (para no pedirlo dos veces). */
+  const vidasPedido = () => { const d = leer().datos || {}; return d.vidasEn && d.vidasEn > Date.now() ? d.vidasEn : 0; };
+  /** Volvió a jugar el árbol: el aviso pendiente ya no hace falta (en el servidor y acá). */
+  async function cancelarVidas() {
+    const d = leer().datos || {};
+    if (!d.vidasEn) return;
+    const pendiente = d.vidasEn > Date.now();
+    await guardarDatos({ vidasEn: 0, vidasNivel: 0 });
+    if (!pendiente || !disponible()) return;
+    try { const sub = await suscripcion(false); if (sub) await rpc('push_vidas', { p_endpoint: sub.endpoint, p_zona: '', p_idioma: idioma(), p_cuando: null }); } catch (e) { /* nada */ }
+  }
+
   const estado = () => { const r = leer(); return { on: !!r.on && disponible() && (!('Notification' in window) || Notification.permission === 'granted'), hora: Number.isInteger(r.hora) ? r.hora : HORA_DEF, preguntado: !!r.preguntado }; };
   function marcarPreguntado() { const r = leer(); r.preguntado = true; escribir(r); }
   /** Cuántas veces se ofreció y el último día (v2.61). Antes se ofrecía una sola vez: "preguntado" cuenta como una. */
   function ofertas() { const r = leer(); return { n: (r.ofertas && r.ofertas.n) || (r.preguntado ? 1 : 0), dia: (r.ofertas && r.ofertas.dia) || '', apagado: !!r.apagado }; }
   function marcarOferta(dia) { const r = leer(); const o = ofertas(); r.ofertas = { n: o.n + 1, dia }; r.preguntado = true; escribir(r); }
 
-  window.WWRecordatorio = { disponible, pideInstalar, prender, apagar, jugo, estado, marcarPreguntado, ofertas, marcarOferta, HORA_DEF };
+  window.WWRecordatorio = { disponible, pideInstalar, prender, apagar, jugo, estado, marcarPreguntado, ofertas, marcarOferta, avisarVidas, vidasPedido, cancelarVidas, HORA_DEF };
 })();

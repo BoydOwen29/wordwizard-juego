@@ -66,7 +66,7 @@
   const $ = (id) => document.getElementById(id);
 
   const CONFIG = {
-    version: '2.71.1',
+    version: '2.72.0',
     diario: { tiempo: 180 },
     arcade: { tiempo: 75, tiempoJefe: 110, vidas: 3 },
     monedasEstrella: 3,   // v2.55: cada estrella nueva de un piso (Torre y capítulos), dentro del tope diario de la Torre
@@ -1441,6 +1441,15 @@
       // rama retos: las entradas a la hoja "Retar" (v2.71: el resultado de cada partida, el árbol, Amigos y la Biblioteca)
       $('inicio-hecho').addEventListener('click', () => { Audio.click(); this.jugarDiario(); });
       $('btn-retar').addEventListener('click', () => { Audio.click(); this.retarDesdeResultado(); });
+      // v2.72 (lab/retencion-arbol.html, A): el primer día, el resultado del desafío sigue directo al nivel 1 del Gran Ceibo
+      $('btn-res-ceibo').addEventListener('click', () => {
+        const p = Estado.perfil;
+        if (!p) return;
+        this.evento('arbol_invita', { dato: 'boton' });
+        p.vistos = Object.assign({}, p.vistos, { invitaArbol: this.hoy, arbolIntro: true }); Estado.guardar();
+        $('btn-res-ceibo').classList.add('oculto');
+        this.jugarNivel(1);
+      });
 
       // juego
       $('fichas').addEventListener('click', (e) => {
@@ -1888,6 +1897,7 @@
       $('hud-tiempo').classList.remove('congelado'); $('fichas').classList.remove('apagon');
       $('barra-rango').classList.toggle('hp', !!pa.jefe);
       this.renderMetasPrimera();
+      this.pintarRamaChip(pa);
       this.pintarVariante(pa);
       this.renderFichas();
       this.renderSeleccion();
@@ -3788,6 +3798,9 @@
       $('btn-otra').classList.toggle('oculto', r.modo === 'reto');
       $('btn-otra').innerHTML = esArcade ? WWIconos.html('repetir') + ' Otra subida' : r.modo === 'practica' ? WWIconos.html('repetir') + ' Otra palabra' : r.modo === 'archivo' ? WWIconos.html('trofeo') + ' ' + esc(T('Ver su ranking')) : WWIconos.html('calendario') + ' Mañana hay más';
       $('btn-otra').disabled = r.modo === 'diario';
+      const ceibo = r.modo === 'diario' && !r.guardado && this.ceiboPrimerDia();
+      $('btn-res-ceibo').classList.toggle('oculto', !ceibo);
+      if (ceibo) { $('btn-retar').classList.add('oculto'); $('btn-otra').classList.add('oculto'); this.evento('arbol_invita', { dato: 'visto' }); }
       this.renderResPalabras(r);
       $('res-palabras').classList.add('oculto');
       this.resultadoAmigos(r);
@@ -3813,6 +3826,31 @@
       if (r.modo === 'diario' && !r.guardado) setTimeout(() => this.pedirResena() || this.invitarArbol() || this.invitarPractica(), 4000);
     },
 
+    /** El mago nuevo que todavía no subió al Gran Ceibo (el primer día): el resultado del desafío lo lleva al nivel 1. */
+    ceiboPrimerDia() {
+      const p = Estado.perfil;
+      if (!p || !window.WWArbol) return false;
+      const v = p.vistos || {};
+      return !v.arbolIntro && !v.invitaArbol && this.arbol().nivel === 0 && Object.keys(p.diarios || {}).length <= 1;
+    },
+    /** v2.72 (lab/retencion-arbol.html, C): la primera rama con su regalo a la vista, del nivel 1 al 5, hasta cerrarla. */
+    ramaUno(n) {
+      const M = window.WWMapaArbol, a = this.arbol(), R = window.WWArbol && WWArbol.RAMA;
+      if (!M || !R || !(n >= 1 && n <= R) || a.nivel >= R) return null;
+      const P = M.PJ[M.pjDe(0)];
+      return { pj: P ? T(P.n) : '' };
+    },
+    ramaPuntos(hechos, ahora) {
+      return `<span class="rama-puntos">${[1, 2, 3, 4, 5].map((k) => `<i class="${k <= hechos ? 'ok' : k === ahora ? 'ahora' : ''}"></i>`).join('')}</span>`;
+    },
+    pintarRamaChip(pa) {
+      const el = $('rama-chip');
+      if (!el) return;
+      const u = pa && pa.arcade && pa.arcade.arbol && !pa.arcade.cap ? this.ramaUno(pa.arcade.piso) : null;
+      el.classList.toggle('oculto', !u);
+      el.innerHTML = u ? `<b>${esc(T('Rama 1'))}</b>${this.ramaPuntos(pa.arcade.piso - 1, pa.arcade.piso)}${WWIconos.html('pista')}<span>${esc(u.pj)}</span>` : '';
+    },
+
     /**
      * El primer día (v3): al terminar el primer desafío, el paso que sigue es el Gran Ceibo. El cartel explica vidas y ramas
      * en dos frases y hace de bienvenida al árbol (marca arbolIntro si sube, así no le sale otro encima). Una sola vez, solo
@@ -3822,6 +3860,7 @@
     invitarArbol(intentos) {
       const p = Estado.perfil;
       if (!p || !window.WWArbol || this.pantalla !== 'p-resultado') return false;
+      if (!$('btn-res-ceibo').classList.contains('oculto')) return true;   // v2.72: el botón del resultado ya invita
       const v = p.vistos || {};
       if (v.arbolIntro || v.invitaArbol || this.arbol().nivel > 0 || Object.keys(p.diarios || {}).length > 1) return false;
       // primero el nombre y el recordatorio; y el aviso de la racha, que se lea unos segundos antes (QA 17/12/2026: salían a la vez)
@@ -6979,10 +7018,17 @@
       // mientras vuelve la vida, algo para jugar: el desafío de hoy si falta, si no una práctica (sin culpa, sin apuro)
       const mientras = !(p.diarios && p.diarios[K(this.hoy)]) ? [T('Mientras tanto: el desafío de hoy'), () => this.jugarDiario()]
         : this.libresQuedan() > 0 ? [T('Mientras tanto: una partida libre'), () => this.mostrar('p-practica')] : null;
+      // v2.72 (lab/retencion-arbol.html, E): avisar cuando vuelvan todas (mismo push que el recordatorio, sin prender el diario)
+      const R = window.WWRecordatorio, va = this.vidasArbol(), cadaMs = WWArbol.CONFIG.vidas.cadaMs;
+      const llenas = Date.now() + va.proxima + Math.max(0, WWArbol.CONFIG.vidas.max - 1 - va.n) * cadaMs;
+      const avisar = !this.tienePase() && R && R.disponible() && !R.pideInstalar() && Notification.permission !== 'denied' && !R.vidasPedido();
+      const hora = (ms) => new Date(ms).toLocaleTimeString(IDIOMA_DATOS === 'en' ? 'en-US' : IDIOMA_DATOS === 'pt' ? 'pt-BR' : 'es-AR', { hour: '2-digit', minute: '2-digit' });
+      if (avisar) this.evento('vidas_aviso', { dato: 'ofrecido' });
       this.modal(`<h3>${esc(T('SIN VIDAS POR AHORA'))}</h3><div class="modal-silabo" data-pose="sad"></div>${antes || ''}
         <div class="ar-vidas-modal">${WWIconos.html('corazonVacio').repeat(WWArbol.CONFIG.vidas.max)}</div>
         <p>${esc(T('Las vidas vuelven solas, una cada 30 minutos. El nivel {n} te espera.', { n }))}</p>
         <p class="modal-nota">${esc(T('La próxima vida llega en'))}</p><div class="ar-reloj-vida" id="ar-reloj-vida" data-no-t>${this.relojVida(this.vidasArbol().proxima)}</div>
+        ${avisar ? `<button class="btn btn-secundario ar-avisar" id="ar-avisar">${esc(T('Avisame cuando vuelvan'))}</button>` : ''}
         ${mientras ? `<button class="btn-link-cuenta" id="ar-mientras">${esc(mientras[0])}</button>` : ''}
         ${video && vende && !this.tienePase() ? `<button class="btn-link-cuenta" id="ar-pase">${esc(T('Vidas sin límite con el Pase'))}</button>` : ''}`, [
         { texto: T('Volver al mapa'), clase: video || vende ? 'btn-secundario' : 'btn-primario', accion: () => { if (this.pantalla !== 'p-arbol') this.verArbol(); } },
@@ -6995,6 +7041,20 @@
         !video && vende && !this.tienePase() ? { texto: T('Vidas sin límite con el Pase'), clase: 'btn-primario', accion: () => this.avisoPase() } : null,
       ].filter(Boolean));
       if (mientras) $('ar-mientras').addEventListener('click', () => { Audio.click(); $('modal').classList.add('oculto'); mientras[1](); });
+      if (avisar) $('ar-avisar').addEventListener('click', async () => {
+        Audio.click();
+        const b = $('ar-avisar'); b.disabled = true;
+        this.evento('vidas_aviso', { dato: 'si' });
+        const r = await R.avisarVidas(llenas, n);
+        if (r === 'ok') {
+          this.evento('vidas_aviso', { dato: 'ok' });
+          b.outerHTML = `<p class="modal-nota ar-avisado">${esc(T('Listo: te aviso cuando vuelvan, a las {h}.', { h: hora(llenas) }))}</p>`;
+        } else {
+          if (r === 'denegado') this.evento('vidas_aviso', { dato: 'no' });
+          b.disabled = false;
+          this.toast(`<div>${esc(T(r === 'denegado' ? 'Sin permiso para avisarte. Se puede activar en los ajustes del celular.' : 'No se pudo ahora. Probá en un rato.'))}</div>`);
+        }
+      });
       if ($('ar-pase')) $('ar-pase').addEventListener('click', () => { Audio.click(); this.avisoPase(); });
       clearInterval(this._relojVida);
       this._relojVida = setInterval(() => {
@@ -7041,6 +7101,7 @@
       pa.arcade.vidas = pase ? CONFIG.arcade.vidas : Math.max(1, this.vidasArbol().n);
       a.enJuego = { nivel: pa.arcade.piso, t: Date.now(), idioma: IDIOMA_DATOS };
       Estado.guardar();
+      if (window.WWRecordatorio) WWRecordatorio.cancelarVidas();   // volvió a jugar: el aviso de vidas ya no hace falta
     },
     /** Con el objetivo cumplido (y después de cada palabra): lo que lleva queda en enJuego, por si se cierra la app. */
     arbolMarca(pa) {
@@ -7174,7 +7235,9 @@
       const titulo = info.est >= 3 ? T('¡TRES ESTRELLAS!') : pa.jefe ? T('¡JEFE VENCIDO!') : T('¡NIVEL {n} SUPERADO!', { n });
       const estHtml = `<div class="estrellas-piso" role="img" aria-label="${esc(T('{n} de 3 estrellas', { n: info.est }))}">${[1, 2, 3].map((i) => `<span class="${i <= info.est ? (i > info.estAntes ? 'nueva' : 'on') : ''}">${WWIconos.html('estrella')}</span>`).join('')}</div>
         <p class="estrellas-meta">${esc(info.est >= 3 ? T('Tres estrellas: encontraste {n} palabras o más', { n: this.cortesEstrellas(pa)[1] }) : T(info.est === 2 ? 'La próxima vez, con {n} palabras llegás a la tercera estrella' : 'La próxima vez, con {n} palabras llegás a la segunda estrella', { n: this.cortesEstrellas(pa)[info.est === 2 ? 1 : 0] }))}</p>`;
-      this.modal(`<h3 class="ar-resumen">${esc(titulo)}</h3><div class="modal-silabo" data-pose="happy"></div>${estHtml}<ul class="resumen-piso">${filas}</ul>
+      const ru = info.nuevo && n < WWArbol.RAMA ? this.ramaUno(n) : null;
+      const ramaHtml = ru ? `<div class="rama-camino">${this.ramaPuntos(n, 0)}${WWIconos.html('pista')}<span>${esc(T(n === WWArbol.RAMA - 1 ? '¡Uno más y llegás al regalo de {pj}!' : 'Faltan {n} para el regalo de {pj}', { n: WWArbol.RAMA - n, pj: ru.pj }))}</span></div>` : '';
+      this.modal(`<h3 class="ar-resumen">${esc(titulo)}</h3><div class="modal-silabo" data-pose="happy"></div>${estHtml}${ramaHtml}<ul class="resumen-piso">${filas}</ul>
         <button class="btn-link-cuenta" id="piso-ver">${esc(T('Ver las palabras del nivel'))}</button>
         <div id="piso-palabras" class="res-palabras piso-palabras oculto">${this.htmlPalabras({ base: pa.base, encontradas: pa.encontradas, nucleo: pa.nucleo })}</div>
         ${this.retoDisponible() ? `<button class="btn-link-cuenta ar-retar" id="ar-retar">${WWIconos.html('amigos')} <span>${esc(T('Retá a un amigo con otra palabra'))}</span></button>` : ''}`, [

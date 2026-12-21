@@ -1399,4 +1399,13 @@ window.WWI18n && WWI18n.registrar('pt', {   // si i18n.js no llegó, index.html 
   "Ver el tutorial": "Ver o tutorial",
   "Seguir ▸": "Seguir ▸",
   "Vidas sin límite, la Biblioteca entera, partida libre y poderes libres y el traje de cada temporada": "Vidas sem limite, a Biblioteca inteira, partida livre e poderes livres e a roupa de cada temporada",
+  "Seguir: nivel 1 del Gran Ceibo": "Seguir: nível 1 do Grande Ceibo",
+  "una partida de un minuto": "uma partida de um minuto",
+  "Rama 1": "Galho 1",
+  "¡Uno más y llegás al regalo de {pj}!": "Mais um e você chega ao presente de {pj}!",
+  "Faltan {n} para el regalo de {pj}": "Faltam {n} para o presente de {pj}",
+  "Avisame cuando vuelvan": "Me avisa quando voltarem",
+  "Listo: te aviso cuando vuelvan, a las {h}.": "Pronto: te aviso quando voltarem, às {h}.",
+  "Sin permiso para avisarte. Se puede activar en los ajustes del celular.": "Sem permissão para te avisar. Dá para ativar nas configurações do celular.",
+  "No se pudo ahora. Probá en un rato.": "Não deu agora. Tenta daqui a pouco.",
 });

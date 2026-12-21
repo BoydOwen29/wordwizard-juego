@@ -1,18 +1,18 @@
 /* Word Wizard — service worker (solo cuando se sirve por http/https).
    Estrategia: red primero y, si no hay conexión, caché. Así una versión nueva
    se ve al instante y el juego sigue abriendo sin internet. */
-const VERSION = 'ww-v2.71.1';
+const VERSION = 'ww-v2.72.0';
 const ARCHIVOS = [
   './', './index.html', './manifest.json',
-  './css/estilo.css?v=2.71.1',
-  './js/reportes.js?v=2.71.1', './js/i18n.js?v=2.71.1', './js/i18n-en.js?v=2.71.1', './js/i18n-pt.js?v=2.71.1', './js/motor.js?v=2.71.1', './js/silabo.js?v=2.71.1', './js/iconos.js?v=2.71.1', './js/logros-iconos.js?v=2.71.1', './js/mago.js?v=2.71.1', './js/mapa.js?v=2.71.1', './js/escena.js?v=2.71.1', './js/vida.js?v=2.71.1', './js/audio.js?v=2.71.1', './js/logros.js?v=2.71.1', './js/estado.js?v=2.71.1', './js/ranking.js?v=2.71.1', './js/amigos.js?v=2.71.1', './js/retos.js?v=2.71.1', './js/compras.js?v=2.71.1', './js/cuenta.js?v=2.71.1', './js/recordatorio.js?v=2.71.1', './js/metricas.js?v=2.71.1', './js/tarjeta.js?v=2.71.1', './js/qr.js?v=2.71.1', './js/elenco.js?v=2.71.1', './js/campanas.js?v=2.71.1', './js/arbol.js?v=2.71.1', './js/arbol-social.js?v=2.71.1', './js/anuncios.js?v=2.71.1', './js/mapa-arbol.js?v=2.71.1', './js/inicio-arbol.js?v=2.71.1', './js/app.js?v=2.71.1',
+  './css/estilo.css?v=2.72.0',
+  './js/reportes.js?v=2.72.0', './js/i18n.js?v=2.72.0', './js/i18n-en.js?v=2.72.0', './js/i18n-pt.js?v=2.72.0', './js/motor.js?v=2.72.0', './js/silabo.js?v=2.72.0', './js/iconos.js?v=2.72.0', './js/logros-iconos.js?v=2.72.0', './js/mago.js?v=2.72.0', './js/mapa.js?v=2.72.0', './js/escena.js?v=2.72.0', './js/vida.js?v=2.72.0', './js/audio.js?v=2.72.0', './js/logros.js?v=2.72.0', './js/estado.js?v=2.72.0', './js/ranking.js?v=2.72.0', './js/amigos.js?v=2.72.0', './js/retos.js?v=2.72.0', './js/compras.js?v=2.72.0', './js/cuenta.js?v=2.72.0', './js/recordatorio.js?v=2.72.0', './js/metricas.js?v=2.72.0', './js/tarjeta.js?v=2.72.0', './js/qr.js?v=2.72.0', './js/elenco.js?v=2.72.0', './js/campanas.js?v=2.72.0', './js/arbol.js?v=2.72.0', './js/arbol-social.js?v=2.72.0', './js/anuncios.js?v=2.72.0', './js/mapa-arbol.js?v=2.72.0', './js/inicio-arbol.js?v=2.72.0', './js/app.js?v=2.72.0',
   ...['400', '600', '700'].map((w) => './assets/fonts/fredoka-' + w + '.woff2'), ...['400', '700', '800'].map((w) => './assets/fonts/nunito-' + w + '.woff2'),
   './assets/img/icon-192x192.png', './assets/img/icon-512x512.png', './assets/img/wordwizard.ico',
 ];
 // los datos (diccionario de unos 3 MB) solo del idioma de este jugador: la app registra sw.js?datos=data/en/
 const PEDIDO = new URL(location).searchParams.get('datos') || '';
 const DATOS = /^data\/([a-z]{2}\/)?$/.test(PEDIDO) ? PEDIDO : 'data/';
-ARCHIVOS.push(...['diccionario', 'desafios', 'totales', 'torre', 'capitulos', 'arbol', 'arbol-ref'].map((n) => './' + DATOS + n + '.js?v=2.71.1'));
+ARCHIVOS.push(...['diccionario', 'desafios', 'totales', 'torre', 'capitulos', 'arbol', 'arbol-ref'].map((n) => './' + DATOS + n + '.js?v=2.72.0'));
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ARCHIVOS)).then(() => self.skipWaiting()));
@@ -57,9 +57,9 @@ self.addEventListener('fetch', (e) => {
 // El servidor (supabase/functions/recordatorio) manda un push sin contenido; el texto se arma acá con lo que el juego
 // dejó en la caché 'ww-recordatorio' (idioma, racha y si ya jugó hoy).
 const TEXTOS = {
-  es: { titulo: 'Word Wizard', racha: (n) => `🔥 Tu racha de ${n} días sigue viva: el desafío de hoy te espera.`, nueva: '🧙 Silabo tiene una palabra nueva para vos. ¿Jugás el desafío de hoy?' },
-  en: { titulo: 'Word Wizard', racha: (n) => `🔥 Your ${n}-day streak is still alive: today's challenge is waiting.`, nueva: '🧙 Silabo has a new word for you. Up for today\'s challenge?' },
-  pt: { titulo: 'Word Wizard', racha: (n) => `🔥 Sua sequência de ${n} dias continua: o desafio de hoje te espera.`, nueva: '🧙 O Silabo tem uma palavra nova para você. Bora o desafio de hoje?' },
+  es: { titulo: 'Word Wizard', racha: (n) => `🔥 Tu racha de ${n} días sigue viva: el desafío de hoy te espera.`, nueva: '🧙 Silabo tiene una palabra nueva para vos. ¿Jugás el desafío de hoy?', vidas: (n) => `❤️ Tus vidas volvieron. El nivel ${n} del Gran Ceibo te espera.` },
+  en: { titulo: 'Word Wizard', racha: (n) => `🔥 Your ${n}-day streak is still alive: today's challenge is waiting.`, nueva: '🧙 Silabo has a new word for you. Up for today\'s challenge?', vidas: (n) => `❤️ Your lives are back. Great Ceibo level ${n} is waiting.` },
+  pt: { titulo: 'Word Wizard', racha: (n) => `🔥 Sua sequência de ${n} dias continua: o desafio de hoje te espera.`, nueva: '🧙 O Silabo tem uma palavra nova para você. Bora o desafio de hoje?', vidas: (n) => `❤️ Suas vidas voltaram. O nível ${n} do Grande Ceibo te espera.` },
 };
 self.addEventListener('push', (e) => {
   e.waitUntil((async () => {
@@ -68,9 +68,15 @@ self.addEventListener('push', (e) => {
     const t = TEXTOS[d.idioma] || TEXTOS.es;
     const hoy = new Date(); const clave = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
     const racha = d.ultimoDiario && d.racha >= 2 ? d.racha : 0;   // la racha que tenía la última vez que jugó
+    // v2.72: el aviso de vidas del Gran Ceibo (lo pidió al quedarse sin vidas): una sola vez por pedido
+    const vidas = d.vidasEn && Date.now() >= d.vidasEn - 15 * 60e3 && Date.now() - d.vidasEn < 12 * 3600e3 && d.vidasAvisado !== d.vidasEn;
+    if (vidas) {
+      d.vidasAvisado = d.vidasEn;
+      try { await (await caches.open('ww-recordatorio')).put('./recordatorio.json', new Response(JSON.stringify(d), { headers: { 'Content-Type': 'application/json' } })); } catch (err) { /* nada */ }
+    }
     await self.registration.showNotification(t.titulo, {
-      body: racha ? t.racha(racha) : t.nueva, icon: './assets/img/icon-192x192.png', badge: './assets/img/icon-192x192.png',
-      tag: 'ww-diario', renotify: false, data: { url: './', dia: clave },
+      body: vidas ? t.vidas(d.vidasNivel || 1) : racha ? t.racha(racha) : t.nueva, icon: './assets/img/icon-192x192.png', badge: './assets/img/icon-192x192.png',
+      tag: vidas ? 'ww-vidas' : 'ww-diario', renotify: false, data: { url: './', dia: clave },
     });
   })());
 });
