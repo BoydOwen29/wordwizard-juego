@@ -1408,4 +1408,8 @@ window.WWI18n && WWI18n.registrar('pt', {   // si i18n.js no llegó, index.html 
   "Listo: te aviso cuando vuelvan, a las {h}.": "Pronto: te aviso quando voltarem, às {h}.",
   "Sin permiso para avisarte. Se puede activar en los ajustes del celular.": "Sem permissão para te avisar. Dá para ativar nas configurações do celular.",
   "No se pudo ahora. Probá en un rato.": "Não deu agora. Tenta daqui a pouco.",
+  "Desafío de hoy": "Desafio de hoje",
+  "Racha de {n} días": "Sequência de {n} dias",
+  "Racha de 1 día": "Sequência de 1 dia",
+  "Empezá tu racha hoy": "Comece sua sequência hoje",
 });

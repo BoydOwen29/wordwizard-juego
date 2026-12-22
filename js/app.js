@@ -66,7 +66,7 @@
   const $ = (id) => document.getElementById(id);
 
   const CONFIG = {
-    version: '2.72.0',
+    version: '2.73.0',
     diario: { tiempo: 180 },
     arcade: { tiempo: 75, tiempoJefe: 110, vidas: 3 },
     monedasEstrella: 3,   // v2.55: cada estrella nueva de un piso (Torre y capítulos), dentro del tope diario de la Torre
@@ -1257,6 +1257,12 @@
       // v2.71 (inicio A): con el desafío hecho, el botón se achica a una fila (y el árbol gana lugar)
       $('btn-diario').classList.toggle('oculto', !!jugado);
       $('inicio-hecho').classList.toggle('oculto', !jugado);
+      // v2.73 (lab/inicio-desafio.html, A): sin jugar, el desafío es el cartel del centro del árbol (con la racha) y el
+      // nivel del árbol baja a un chip; jugado, el árbol vuelve a mandar
+      $('inicio-arbol').classList.toggle('con-desafio', !jugado);
+      $('ia-chip').classList.toggle('oculto', !!jugado);
+      const rv = Estado.rachaVigente(this.hoy);
+      $('btn-diario-racha').innerHTML = WWIconos.html('llama') + `<span>${esc(rv >= 2 ? T('Racha de {n} días', { n: rv }) : rv === 1 ? T('Racha de 1 día') : T('Empezá tu racha hoy'))}</span>`;
       if (jugado) {
         const man = new Date(); man.setHours(24, 0, 0, 0);
         $('inicio-hecho-txt').textContent = T('Desafío #{n} hecho · vuelve en {h} h', { n, h: Math.max(1, Math.ceil((man - Date.now()) / 3600000)) });
@@ -1286,6 +1292,7 @@
       const pase = this.tienePase(), v = this.vidasArbol(), max = WWArbol.CONFIG.vidas.max;
       $('ia-vidas').innerHTML = pase ? `${WWIconos.html('corazon')}<b>∞</b>` : WWIconos.html('corazon').repeat(Math.max(0, Math.min(max, v.n))) + WWIconos.html('corazonVacio').repeat(Math.max(0, max - v.n));
       $('ia-nivel').textContent = T('Nivel {n}', { n: sig });
+      $('ia-chip-txt').textContent = T('Nivel {n}', { n: sig });
       // abajo del nivel: un amigo cerca (el empujoncito social) o cuánto falta para el próximo guardián
       let sub = '';
       if (amigo) sub = T('{a} va {n} arriba', { a: String(amigo.nombre || 'Mago').split('#')[0], n: amigo.nivel - sig });
@@ -1350,8 +1357,8 @@
       $('btn-arcade').addEventListener('click', () => { Audio.click(); this.verArbol(); });
       // inicio A (v2.71): el árbol abre el mapa; el cartel juega el nivel que sigue; la Biblioteca, abajo
       $('inicio-arbol').addEventListener('click', (e) => {
-        if (e.target.closest('#btn-pase-inicio') || e.target.closest('#mago-menu')) return;
-        if (e.target.closest('#ia-cartel')) return this.jugarNivel();
+        if (e.target.closest('#btn-pase-inicio') || e.target.closest('#mago-menu') || e.target.closest('#btn-diario')) return;
+        if (e.target.closest('#ia-cartel') || e.target.closest('#ia-chip')) return this.jugarNivel();
         Audio.click(); this.verArbol();
       });
       $('btn-biblio-inicio').addEventListener('click', () => { Audio.click(); this.verBiblioteca(); });
@@ -1448,6 +1455,7 @@
         this.evento('arbol_invita', { dato: 'boton' });
         p.vistos = Object.assign({}, p.vistos, { invitaArbol: this.hoy, arbolIntro: true }); Estado.guardar();
         $('btn-res-ceibo').classList.add('oculto');
+        if ($('toast-racha')) $('toast-racha').remove();   // el aviso de la racha es del resultado: en el nivel taparía "Terminar"
         this.jugarNivel(1);
       });
 
