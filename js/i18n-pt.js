@@ -1412,4 +1412,5 @@ window.WWI18n && WWI18n.registrar('pt', {   // si i18n.js no llegó, index.html 
   "Racha de {n} días": "Sequência de {n} dias",
   "Racha de 1 día": "Sequência de 1 dia",
   "Empezá tu racha hoy": "Comece sua sequência hoje",
+  'Los primeros niveles no gastan vidas.': 'Os primeiros níveis não gastam vidas.',
 });

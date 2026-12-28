@@ -51,6 +51,10 @@
     // mínimo 12 (techo 28 %, el del último piso de la Torre, para siempre): el jugador medio ganaba el 60 % de los intentos
     // del 121 al 300 y el 96 % se trababa 5+ intentos en algún nivel. Ahora el techo es 22,5 % y sube más despacio.
     objetivo: { base: 0.075, sube: 0.13, escala: 120, serrucho: 0.02, jefe: 8, minimo: 10, techo: 0.5, banda: [0.8, 1.3] },
+    // 28/12/2026, bienvenida: en español el 31 % de los nuevos perdía el nivel 1 (mínimo 10 pts en 75 s, y el novato encuentra
+    // casi solo palabras de 3 letras, que valen 1). Los primeros niveles piden como mucho estos puntos y, perdidos, no gastan
+    // vida (sinVida: hasta qué nivel). Después del 5 sigue el mínimo de siempre.
+    bienvenida: { topes: [5, 6, 7, 8, 9], sinVida: 3 },
   };
 
   const entero = (x, d) => { const n = Math.floor(Number(x)); return Number.isFinite(n) ? n : d; };
@@ -253,8 +257,12 @@
     ref = Math.min(total * cfg.banda[1], Math.max(total * cfg.banda[0], ref));
     let obj = Math.round(ref * pct(nivel, cfg));
     if (o && o.jefe) obj += cfg.jefe;
-    return Math.max(cfg.minimo, Math.min(Math.round(total * cfg.techo), obj));
+    obj = Math.max(cfg.minimo, Math.min(Math.round(total * cfg.techo), obj));
+    const tope = cfg === CONFIG.objetivo ? CONFIG.bienvenida.topes[Math.max(1, entero(nivel, 1)) - 1] : null;
+    return tope ? Math.min(obj, tope) : obj;
   }
+  /** Los primeros niveles no gastan vida si se pierden (CONFIG.bienvenida.sinVida). */
+  function gastaVida(nivel) { return entero(nivel, 1) > CONFIG.bienvenida.sinVida; }
 
   // ------------------------------------------------------------ progreso
   function sano(a) {
@@ -383,5 +391,5 @@
   /** Estrellas juntadas en todo el árbol. */
   function totalEstrellas(a) { return Object.values((a && a.estrellas) || {}).reduce((s, n) => s + (Number(n) || 0), 0); }
 
-  return { RAMA, ESTACION, ESTACIONES, NOMBRES_ESTACION, JEFES, REGIONES, VUELTAS_REGION, VARIANTES, VAR, CONFIG, ubicar, variante, valeVariante, puntosVariante, objetivoVariante, vidas, gastar, sumar, tocaAnuncio, pct, refDe, objetivo, asegurar, de, nivelMax, migrarTorre, migrarTodos, fusionar, totalEstrellas };
+  return { RAMA, ESTACION, ESTACIONES, NOMBRES_ESTACION, JEFES, REGIONES, VUELTAS_REGION, VARIANTES, VAR, CONFIG, ubicar, variante, valeVariante, puntosVariante, objetivoVariante, vidas, gastar, gastaVida, sumar, tocaAnuncio, pct, refDe, objetivo, asegurar, de, nivelMax, migrarTorre, migrarTodos, fusionar, totalEstrellas };
 });

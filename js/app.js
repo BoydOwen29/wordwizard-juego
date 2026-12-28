@@ -66,7 +66,7 @@
   const $ = (id) => document.getElementById(id);
 
   const CONFIG = {
-    version: '2.73.0',
+    version: '2.73.1',
     diario: { tiempo: 180 },
     arcade: { tiempo: 75, tiempoJefe: 110, vidas: 3 },
     monedasEstrella: 3,   // v2.55: cada estrella nueva de un piso (Torre y capítulos), dentro del tope diario de la Torre
@@ -6312,8 +6312,10 @@
         const pa = this.partida;
         if (this.pantalla === 'p-juego' && pa && !pa.terminada && pa.opts.guia) { this.ayudaGuia(pa, quieto, m); return; }
         // primer minuto: a quien todavía no encontró 3 palabras, Silabo le sugiere una corta si se traba (gratis)
-        const novato = Estado.perfil && Estado.perfil.stats.palabras < 3;
-        if (this.pantalla === 'p-juego' && pa && !pa.terminada && !pa.jefe && novato && quieto > 10000 && !this._ayudaNovato) {
+        // y en los niveles 1 a 3 del Gran Ceibo, mientras no llegó al objetivo (28/12/2026: ahí se iba el que recién empieza)
+        const bienvenida = pa && pa.arcade && pa.arcade.arbol && pa.arcade.piso <= 3 && pa.puntosPiso < pa.objetivo;
+        const novato = Estado.perfil && (Estado.perfil.stats.palabras < 3 || bienvenida);
+        if (this.pantalla === 'p-juego' && pa && !pa.terminada && !pa.jefe && novato && quieto > (bienvenida ? 12000 : 10000) && !this._ayudaNovato) {
           this._ayudaNovato = true; this._consejoDado = true;
           this.ayudaNovato(pa); m.animar('saludo', 900);
           return;
@@ -7140,7 +7142,7 @@
         setTimeout(() => { this.toast(`<div>${esc(T('El nivel {n} que dejaste con el objetivo cumplido quedó ganado.', { n }))}</div>`); this.anunciarLogros(logros); }, 700);
         return;
       }
-      if (!this.tienePase()) { const g = WWArbol.gastar(a.vidas, Date.now()); if (g) a.vidas = g; }
+      if (!this.tienePase() && WWArbol.gastaVida(n)) { const g = WWArbol.gastar(a.vidas, Date.now()); if (g) a.vidas = g; }
       Estado.guardar();
       this.evento('arbol_corte', { modo: 'arbol', dato: n });
       setTimeout(() => this.toast(`<div>${esc(T('El nivel {n} que dejaste a medias contó como intento.', { n }))}</div>`), 700);
@@ -7318,7 +7320,8 @@
     /** Se perdió un nivel (no llegó al objetivo): gasta una vida (con el Pase, no) y nunca baja de nivel. */
     nivelPerdido(pa) {
       const p = Estado.perfil, a = this.raizArbol(), n = pa.arcade.piso, pase = this.tienePase();
-      if (!pase) { const g = WWArbol.gastar(a.vidas, Date.now()); if (g) a.vidas = g; }
+      const libre = !WWArbol.gastaVida(n);
+      if (!pase && !libre) { const g = WWArbol.gastar(a.vidas, Date.now()); if (g) a.vidas = g; }
       a.enJuego = null;
       p.stats.partidas += 1;
       const xp = Math.round(pa.puntos * 0.02);
@@ -7335,7 +7338,7 @@
       if (!pase && v.n <= 0) return this.sinVidasArbol(`<p data-no-t>${falta} ${nunca}</p>`);
       const cab = esc(pa.jefe ? T('¡{j} RESISTIÓ!', { j: pa.nombreJefe.toUpperCase() }) : T('SE NOS FUE EL TIEMPO'));
       const vidasHtml = pase ? `${WWIconos.html('corazon')}<b class="ar-infinito">∞</b>` : WWIconos.html('corazon').repeat(v.n) + WWIconos.html('corazonVacio').repeat(WWArbol.CONFIG.vidas.max - v.n);
-      const nota = pase ? T('Con el Pase no gastás vidas.') : T(v.n === 1 ? 'Te queda 1 vida.' : 'Te quedan {n} vidas.', { n: v.n });
+      const nota = pase ? T('Con el Pase no gastás vidas.') : libre ? T('Los primeros niveles no gastan vidas.') : T(v.n === 1 ? 'Te queda 1 vida.' : 'Te quedan {n} vidas.', { n: v.n });
       this.modal(`<h3>${cab}</h3><div class="modal-silabo" data-pose="sad"></div><p>${falta}</p><div class="ar-vidas-modal">${vidasHtml}</div><p data-no-t>${esc(nota)} ${nunca}</p>`, [
         { texto: T('Volver al mapa'), clase: 'btn-secundario', accion: () => this.verArbol() },
         { texto: T('Reintentar el nivel {n}', { n }), clase: 'btn-primario', id: 'ar-reintentar', accion: () => this.jugarNivel(n) },
@@ -7347,7 +7350,7 @@
       pa.terminada = true; clearInterval(pa.timer);
       this.limpiarSeleccion(); this.limpiarEfectos();
       this.anotarTiempo(pa);
-      if (!this.tienePase()) { const g = WWArbol.gastar(a.vidas, Date.now()); if (g) a.vidas = g; }
+      if (!this.tienePase() && WWArbol.gastaVida(n)) { const g = WWArbol.gastar(a.vidas, Date.now()); if (g) a.vidas = g; }
       a.enJuego = null;
       p.stats.partidas += 1;
       if (window.WWMetricas) WWMetricas.marcar(WW.claveDia(), CONFIG.version, 'torre');
